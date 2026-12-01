@@ -17,7 +17,21 @@ const MOVES = [".first-move", ".second-move", ".third-move", ".fourth-move"];
 
 // Room scale at the home pose. The intro (Preloader) tweens to the same value, so the
 // room doesn't jump in size when scrolling unlocks.
-export const HOME_SCALE = { desktop: 1, mobile: 0.6 };
+// The orthographic frustum is fixed in height, so at scale 1 the room is ~0.98 x the
+// viewport height wide. On a portrait phone 0.6 made it wider than the screen (cut off
+// left and right, under the nav rail); fit it to 84% of the width instead, which leaves
+// the rail's 30px strip clear on both sides.
+const ROOM_WIDTH_PER_HEIGHT = 0.98;
+const mobileFit = (sizes) => (0.84 * sizes.width) / (ROOM_WIDTH_PER_HEIGHT * sizes.height);
+export function homeScale(desktop, sizes) {
+    return desktop ? 1 : Math.min(0.6, mobileFit(sizes));
+}
+// Phones: the smaller room sat low, close to the title. Lower the camera so the whole
+// scene (room, floor and its shadow together) rises into the middle of the gap between
+// the subheading and the title (1 unit ~ 0.11 x viewport height).
+export function homeCamY(desktop) {
+    return desktop ? 3 : 2.2;
+}
 
 // The 3D composition at each stop: index 0 is the home pose (where the intro leaves the
 // room), 1-4 are the poses at the end of each spacer. Functions are read live, so a resize
@@ -35,15 +49,15 @@ export const HOME_SCALE = { desktop: 1, mobile: 0.6 };
 // the pose is recomputed from all four, so it cannot depend on render order or history.
 const POSES = {
     desktop: (sizes) => [
-        { room: [0, 0, 0], scale: HOME_SCALE.desktop, cam: [0, 3], rect: [0.8, 0.7] },
+        { room: [0, 0, 0], scale: homeScale(true, sizes), cam: [0, 3], rect: [0.8, 0.7] },
         { room: [sizes.width * 0.0027, 0, 0], scale: 1, cam: [0, 3], rect: [0.8, 0.7] },
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [0, 3], rect: [8, 7] },        // desk close-up (Experience)
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [0.8, 11], rect: [8, 7] },     // wall art (Work)
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [2.5, -4], rect: [8, 7] },     // mini platform (Contact)
     ],
-    mobile: () => [
-        { room: [0, 0, 0], scale: HOME_SCALE.mobile, cam: [0, 3], rect: [0.5, 0.4] },
-        { room: [0, 0, 0], scale: 0.5, cam: [0, 3], rect: [0.5, 0.4] },
+    mobile: (sizes) => [
+        { room: [0, 0, 0], scale: homeScale(false, sizes), cam: [0, homeCamY(false)], rect: [0.5, 0.4] },
+        { room: [0, 0, 0], scale: homeScale(false, sizes) * (0.5 / 0.6), cam: [0, homeCamY(false)], rect: [0.5, 0.4] },
         { room: [0, 0.7, 0], scale: 1.9, cam: [-4, 3], rect: [0.5, 0.4] },
         { room: [0, 0.7, 0], scale: 1.9, cam: [1.5, 7], rect: [0.5, 0.4] },
         { room: [0, 0.7, 0], scale: 1.9, cam: [-2.5, -2], rect: [0.5, 0.4] },

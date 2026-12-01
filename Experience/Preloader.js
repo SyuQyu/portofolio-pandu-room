@@ -2,7 +2,7 @@ import { EventEmitter } from "events";
 import Experience from "./Experience.js"
 import GSAP from 'gsap';
 import convert from "./Utils/convertDivsToSpans.js";
-import { HOME_SCALE } from "./World/Controls.js";
+import { homeScale, homeCamY } from "./World/Controls.js";
 
 export default class Preloader extends EventEmitter {
     constructor() {
@@ -103,11 +103,11 @@ export default class Preloader extends EventEmitter {
                     z: 0,
                     ease: "power1.out",
                 }, "same").to(this.room.scale, {
-                    // Land on the scroll controls' home scale (0.6 on phones) instead of
-                    // snapping to it when they take over.
-                    x: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
-                    y: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
-                    z: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
+                    // Land on the scroll controls' home scale (smaller on phones) instead
+                    // of snapping to it when they take over.
+                    x: () => homeScale(this.device === "desktop", this.sizes),
+                    y: () => homeScale(this.device === "desktop", this.sizes),
+                    z: () => homeScale(this.device === "desktop", this.sizes),
                     ease: "power1.out",
                 }, "same").to(this.roomChildren.cube.rotation, {
                     y: 2 * Math.PI + Math.PI / 20
@@ -116,7 +116,7 @@ export default class Preloader extends EventEmitter {
                     y: 6,
                     z: 6,
                 }, "same").to(this.camera.orthographicCamera.position, {
-                    y: 3
+                    y: () => homeCamY(this.device === "desktop")
                 }, "same").to(this.roomChildren.cube.position, {
                     x: -0.055508,
                     y: 1.79352,
