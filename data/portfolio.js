@@ -34,7 +34,7 @@ export const work = [
         meta: "Australia · Remote",
         positions: [
             {
-                role: "Customer Support Engineer",
+                role: "Forward Deployed Engineer",
                 period: "Sep 2025 to Present",
                 points: [
                     "Investigate and fix bugs, ship small feature enhancements and troubleshoot customer configurations and integrations.",
