@@ -7,9 +7,11 @@ import { SLOT_MS, frameSlot } from "../Utils/RenderScheduler.js";
 //
 // Model: "Starlit Mooncat" (Meshy AI export supplied by the site owner), reduced from
 // 2.7 M to 5 k triangles in Blender, base colour 1024 px / normal 512 px WebP, Draco.
-// Rigged in Blender (spine, neck, head, 4 tail bones, 3 per leg) with two clips:
-// "walk" (1 s lateral-sequence walk: left hind, left fore, right hind, right fore) and
-// "idle" (3 s of breathing and a swaying tail).
+// Rigged in Blender (spine, neck, head, 4 tail bones, 3 per leg) with four clips:
+// "walk" (1 s lateral-sequence walk: left hind, left fore, right hind, right fore),
+// "idle" (standing: breathing, swaying tail), "sit" and "lie" (resting poses that
+// breathe and flick the tail tip). Changing pose cross-fades between the clips, so the
+// cat sits down, lies down and gets up instead of snapping between poses.
 //
 // It is loaded after the room (it is not needed for the first frame) and pops in once
 // the intro has finished. It walks a small graph of floor spots laid out around the
@@ -25,12 +27,20 @@ const SPEED = 0.26; // room units per second
 // Ground covered by one walk cycle at SCALE (paw travel during stance), so the clip is
 // played at the speed that keeps the paws from sliding.
 const STRIDE = 0.154;
-const TURN = 5; // turn rate (1/s)
+// Turning: the angular speed eases up and down (no snapping round), capped like a cat
+// stepping round on the spot.
+const TURN_MAX = 1.7; // rad/s
+const TURN_ACCEL = 3.5; // rad/s^2
+const ACCEL = 0.5; // change of walking speed, units/s^2
+// How long a pose change takes (s), keyed by the pose being entered.
+const FADE = { idle: 0.8, walk: 0.35, sit: 1.0, lie: 1.3 };
+
 // The floor is a square turned ~35 deg in room space. Spots are given in floor
 // coordinates instead: (s, t) from the front corner, s toward the left corner (the desk
 // side), t toward the right corner (the wardrobe side), both 0..1. They were picked
-// from a free-floor map built from the furniture's geometry: the strip along the open front edges, the gap between the low table and
-// the bed, the space behind the table, and the spot in front of the wardrobe.
+// from a free-floor map built from the furniture's geometry: the strip along the open
+// front edges, the gap between the low table and the bed, the space behind the table,
+// and the spot in front of the wardrobe.
 const FLOOR = { front: [0.18, 3.56], toLeft: [-3.63, -2.57], toRight: [3.13, -4.41] };
 const onFloor = (s, t) => [
     FLOOR.front[0] + FLOOR.toLeft[0] * s + FLOOR.toRight[0] * t,
@@ -86,12 +96,10 @@ export default class Cat {
         model.rotation.y = MODEL_YAW;
         model.scale.setScalar(SCALE);
 
-        // body: the idle head turn; root: position and heading on the floor.
-        this.body = new THREE.Group();
-        this.body.add(model);
+        // root: position and heading on the floor.
         this.root = new THREE.Group();
         this.root.name = "cat";
-        this.root.add(this.body);
+        this.root.add(model);
         this.root.scale.setScalar(0);
 
         this.spot = "front";
@@ -99,14 +107,13 @@ export default class Cat {
         this.root.position.set(x, FLOOR_Y, z);
         this.heading = Math.PI * 0.75;
         this.root.rotation.y = this.heading;
+        this.turnSpeed = 0;
+        this.speed = 0;
 
         this.room.actualRoom.add(this.root);
         this.room.roomChildren.cat = this.root;
         this.experience.world.environment.collectMaterials(this.root);
 
-        this.state = "idle";
-        this.wait = 1.5;
-        this.look = 0;
         this.frustum = new THREE.Frustum();
         this.viewProj = new THREE.Matrix4();
         this.sphere = new THREE.Sphere();
@@ -114,17 +121,27 @@ export default class Cat {
 
     setAnimations(model, clips) {
         this.mixer = new THREE.AnimationMixer(model);
-        const clip = (name) => THREE.AnimationClip.findByName(clips, name);
-        this.walk = this.mixer.clipAction(clip("walk"));
-        this.idle = this.mixer.clipAction(clip("idle"));
-        this.walk.play();
-        this.idle.play();
-        this.walk.setEffectiveWeight(0);
-        this.idle.setEffectiveWeight(1);
-        // Start the idle loop somewhere random, so the tail is not mid-swing in sync
-        // with every reload.
-        this.idle.time = Math.random() * clip("idle").duration;
-        this.gait = 0; // 0 idle .. 1 walking, eased
+        this.actions = {};
+        this.weights = {};
+        ["idle", "walk", "sit", "lie"].forEach((name) => {
+            const clip = THREE.AnimationClip.findByName(clips, name);
+            const action = this.mixer.clipAction(clip);
+            action.play();
+            // Start each loop somewhere random, so it is not in step on every reload.
+            action.time = Math.random() * clip.duration;
+            this.actions[name] = action;
+            this.weights[name] = name === "idle" ? 1 : 0;
+            action.setEffectiveWeight(this.weights[name]);
+        });
+        this.pose = "idle";
+        this.state = "rest";
+        this.plan = [{ pose: "idle", hold: 1.5 }];
+    }
+
+    appear() {
+        if (!this.root) return;
+        GSAP.to(this.root.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: "back.out(2)" });
+        this.ready = true;
     }
 
     // Is the cat inside the camera's view? (Off screen it does not need to move.)
@@ -137,10 +154,19 @@ export default class Cat {
         return this.frustum.intersectsSphere(this.sphere);
     }
 
-    appear() {
-        if (!this.root) return;
-        GSAP.to(this.root.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: "back.out(2)" });
-        this.ready = true;
+    // What to do on arriving somewhere: stand and look, sit for a while, or sit and
+    // then lie down for longer. Every plan ends standing, ready to walk on.
+    restPlan() {
+        const r = Math.random();
+        const rand = (a, b) => a + Math.random() * (b - a);
+        if (r < 0.45) return [{ pose: "idle", hold: rand(2, 5) }];
+        if (r < 0.8) return [{ pose: "sit", hold: rand(6, 12) }, { pose: "idle", hold: 1 }];
+        return [
+            { pose: "sit", hold: 1.8 },
+            { pose: "lie", hold: rand(12, 24) },
+            { pose: "sit", hold: 1.5 },
+            { pose: "idle", hold: 1 },
+        ];
     }
 
     pickNext() {
@@ -151,6 +177,19 @@ export default class Cat {
         const [x, z] = SPOTS[this.spot];
         this.target = new THREE.Vector3(x, FLOOR_Y, z);
         this.state = "walk";
+        this.pose = "walk";
+    }
+
+    // Fade every clip toward the current pose at that pose's rate.
+    blend(dt) {
+        const rate = dt / FADE[this.pose];
+        Object.entries(this.actions).forEach(([name, action]) => {
+            const want = name === this.pose ? 1 : 0;
+            const w = this.weights[name];
+            const next = w + Math.sign(want - w) * Math.min(Math.abs(want - w), rate);
+            this.weights[name] = next;
+            action.setEffectiveWeight(next);
+        });
     }
 
     update() {
@@ -162,50 +201,58 @@ export default class Cat {
         this.lastSlot = slot;
         if (!this.onScreen()) return;
 
-        let speed = 0;
-        if (this.state === "idle") {
-            this.wait -= dt;
-            this.body.rotation.y += (this.look - this.body.rotation.y) * Math.min(1, 4 * dt);
-            if (this.wait <= 0) this.pickNext();
+        if (this.state === "rest") {
+            const step = this.plan[0];
+            this.pose = step.pose;
+            step.hold -= dt;
+            if (step.hold <= 0) {
+                this.plan.shift();
+                if (!this.plan.length) this.pickNext();
+            }
         } else {
-            const pos = this.root.position;
-            const dx = this.target.x - pos.x;
-            const dz = this.target.z - pos.z;
-            const dist = Math.hypot(dx, dz);
-
-            // Turn toward the target first, walk once roughly facing it. The idle head
-            // turn unwinds as it sets off.
-            this.body.rotation.y *= 1 - Math.min(1, 6 * dt);
-            const want = Math.atan2(-dz, dx);
-            let diff = want - this.heading;
-            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-            this.heading += diff * Math.min(1, TURN * dt);
-            this.root.rotation.y = this.heading;
-
-            // Turn on the spot first: walking while still turning would cut corners into
-            // the furniture the paths go around. Slow down over the last bit.
-            const facing = Math.abs(diff) < 0.6;
-            speed = facing ? SPEED * (dist < 0.3 ? 0.4 + (0.6 * dist) / 0.3 : 1) : 0;
-            const step = Math.min(dist, speed * dt);
-            if (dist > 0.0001) {
-                pos.x += (dx / dist) * step;
-                pos.z += (dz / dist) * step;
-            }
-            if (dist < 0.02) {
-                this.state = "idle";
-                this.wait = 2 + Math.random() * 5;
-                this.look = Math.random() < 0.6 ? (Math.random() - 0.5) * 0.8 : 0;
-            }
-            // Turning on the spot still steps (slowly), as cats do.
-            if (!facing) speed = SPEED * 0.45;
+            this.walkStep(dt);
         }
 
-        // Blend between the clips and play the walk at the pace of the ground covered.
-        const walking = this.state === "walk" ? 1 : 0;
-        this.gait += (walking - this.gait) * Math.min(1, 5 * dt);
-        this.walk.setEffectiveWeight(this.gait);
-        this.idle.setEffectiveWeight(1 - this.gait);
-        this.walk.timeScale = Math.max(0.3, speed / STRIDE);
+        this.blend(dt);
         this.mixer.update(dt);
+    }
+
+    walkStep(dt) {
+        const pos = this.root.position;
+        const dx = this.target.x - pos.x;
+        const dz = this.target.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        // Turn with an eased angular speed: speed up, cruise, slow into the new heading.
+        const want = Math.atan2(-dz, dx);
+        let diff = want - this.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const wantTurn = THREE.MathUtils.clamp(diff * 2.2, -TURN_MAX, TURN_MAX);
+        this.turnSpeed += THREE.MathUtils.clamp(wantTurn - this.turnSpeed, -TURN_ACCEL * dt, TURN_ACCEL * dt);
+        this.heading += this.turnSpeed * dt;
+        this.root.rotation.y = this.heading;
+
+        // Walk on only once roughly facing the way (so it never cuts a corner into the
+        // furniture), easing in as the turn finishes; slow down over the last bit.
+        const facing = Math.cos(Math.min(Math.abs(diff) * 1.8, Math.PI / 2));
+        const arrive = dist < 0.3 ? 0.35 + (0.65 * dist) / 0.3 : 1;
+        const wantSpeed = SPEED * facing * facing * arrive;
+        this.speed += THREE.MathUtils.clamp(wantSpeed - this.speed, -ACCEL * dt, ACCEL * dt);
+        const step = Math.min(dist, this.speed * dt);
+        if (dist > 0.0001) {
+            pos.x += (dx / dist) * step;
+            pos.z += (dz / dist) * step;
+        }
+
+        // Paws keep pace with the ground covered; turning on the spot still steps.
+        const pace = Math.max(this.speed, Math.abs(this.turnSpeed) * 0.12);
+        this.actions.walk.timeScale = Math.max(0.25, pace / STRIDE);
+
+        if (dist < 0.03) {
+            this.speed = 0;
+            this.turnSpeed = 0;
+            this.state = "rest";
+            this.plan = this.restPlan();
+        }
     }
 }
