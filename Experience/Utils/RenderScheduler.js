@@ -14,7 +14,11 @@ import GSAP from "gsap";
 //
 // Anything that animates outside these three paths (e.g. a shader `time` uniform set
 // by hand every frame) must call experience.requestRender() each frame it changes.
-const VIDEO_INTERVAL = 1000 / 30 - 4; // ms; the slack keeps 30 fps on a 60 Hz ticker
+// Video-only refreshes happen on a shared 30 Hz clock: frame slots of 1/30 s. Other
+// low-rate animation (the cat) steps on the same slots, so a frame that refreshes the
+// videos also carries its movement instead of each costing a render of its own.
+export const SLOT_MS = 1000 / 30;
+export const frameSlot = (time) => Math.floor(time / SLOT_MS);
 
 export default class RenderScheduler {
     constructor({ scene, camera, renderer, videos = [] }) {
@@ -150,11 +154,12 @@ export default class RenderScheduler {
     shouldRender() {
         const moved = this.sceneChanged() | this.tweening();
         const forced = this.forced > 0;
-        const now = performance.now();
+        const now = this.timeSource ? this.timeSource() : performance.now();
+        const slot = frameSlot(now);
         // Five unsynchronised 24-30 fps videos deliver a new frame on almost every 60 Hz
         // tick; when only video changed, refresh at most ~30 times a second.
         const video = (this.videoFrame || (this.noFrameCallback && this.videos.some((v) => !v.paused)))
-            && now - this.lastRender >= VIDEO_INTERVAL;
+            && slot !== this.lastSlot;
         if (video) this.videoFrame = false;
         if (forced) this.forced--;
 
@@ -163,6 +168,7 @@ export default class RenderScheduler {
             return false;
         }
         this.lastRender = now;
+        this.lastSlot = slot;
         if (moved || forced) this.renderer.shadowMap.needsUpdate = true;
         else this.stats.shadowSkipped++;
         this.stats.rendered++;

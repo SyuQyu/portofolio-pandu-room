@@ -39,6 +39,7 @@ export default class Experience {
             renderer: this.renderer.renderer,
             videos: Object.values(this.resources.video || {}),
         });
+        if (this.scheduler) this.scheduler.timeSource = () => this.frameTime;
         this.world.on("worldready", () => this.scheduler && this.scheduler.setVideoMeshes());
 
         this.preloader.on("enablecontrols", () => {
@@ -68,6 +69,9 @@ export default class Experience {
     }
 
     update(){
+        // One timestamp per frame: the render scheduler and anything on its 30 Hz
+        // clock (the cat) must agree on which frames are clock ticks.
+        this.frameTime = performance.now();
         this.preloader.update();
         this.camera.update();
 
