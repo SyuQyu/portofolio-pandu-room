@@ -22,6 +22,8 @@ export default class World extends EventEmitter{
             this.environment = new Environment();
             this.floor = new Floor();
             this.room = new Room();
+            // Every standard material shares the environment's reflection level.
+            this.environment.collectMaterials(this.scene);
             // this.controls = new Controls();
             this.emit("worldready");
         });
@@ -37,6 +39,9 @@ export default class World extends EventEmitter{
         if(this.room) {
             this.room.switchTheme(theme);
         }
+        if(this.floor) {
+            this.floor.switchTheme(theme);
+        }
     }
 
     resize() {
@@ -46,6 +51,12 @@ export default class World extends EventEmitter{
         // NOTE FOR ANIMATION SETUP
         if(this.room) {
             this.room.update();
+        }
+        if(this.floor) {
+            this.floor.update();
+        }
+        if(this.environment) {
+            this.environment.update();
         }
         if (this.controls) {
             this.controls.update();

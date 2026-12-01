@@ -19,8 +19,12 @@ export default class Room {
             ease: 0.1
         };
 
+        this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
         this.setModel();
         this.setLamps();
+        this.setWindow();
+        this.setClock();
         //NOTE FOR ANIMATION SETUP
         // this.setAnimation();
         this.onMouseMove();
@@ -151,9 +155,22 @@ export default class Room {
             this.bedBody.add(this.deskLight);
         }
 
+        // Monitor spill: a cool light in front of the two screens, so at night
+        // the desk and chair are lit by what's on them.
+        this.pc = this.roomChildren["pc"];
+        if (this.pc) {
+            this.screenLight = new THREE.PointLight("#8aa4ff", 0, 0, 2);
+            this.screenLight.position.set(0.25, 0.05, 0.75); // in front of the screens
+            this.screenLight.castShadow = false;
+            this.pc.add(this.screenLight);
+        }
+
         // Base values at room scale 1; update() compensates for the room scale.
-        this.lanternLightBase = { intensity: 0.09, distance: 1.2 };
-        this.deskLightBase = { intensity: 0.06, distance: 1.0 };
+        // The desk lamp is the room's main night practical: it reaches the bed,
+        // the headboard wall and the paintings.
+        this.lanternLightBase = { intensity: 0.16, distance: 1.8 };
+        this.deskLightBase = { intensity: 0.34, distance: 3.4 };
+        this.screenLightBase = { intensity: 0.22, distance: 2.6 };
 
         const theme = this.experience.theme;
         if (theme && theme.theme === "dark") {
@@ -161,9 +178,102 @@ export default class Room {
         }
     }
 
+    // Window: the GLB glass is a black mirror (metal, no environment). Give it a
+    // sky instead - pale daylight by day, a moonlit blue at night.
+    setWindow() {
+        const body = this.roomChildren["body"];
+        if (!body) return;
+        this.windowSky = {
+            day: { color: new THREE.Color("#d3e3f6"), emissive: new THREE.Color("#c4d8f3"), intensity: 0.7 },
+            night: { color: new THREE.Color("#141b44"), emissive: new THREE.Color("#4e66c4"), intensity: 0.38 },
+        };
+        body.traverse((node) => {
+            if (!node.isMesh || !node.material || node.material.name !== "Glass Simple") return;
+            node.material = new THREE.MeshStandardMaterial({
+                name: "window sky",
+                color: this.windowSky.day.color.clone(),
+                emissive: this.windowSky.day.emissive.clone(),
+                emissiveIntensity: this.windowSky.day.intensity,
+                roughness: 0.2,
+                metalness: 0,
+            });
+            // Let the moon through: the pane must not block the key light.
+            node.castShadow = false;
+            this.windowGlass = node.material;
+        });
+    }
+
+    // Clock: the GLB face has one fixed hand. Add hour and minute hands that
+    // show the visitor's local time; they step once a minute (no sweep), so
+    // there is nothing to switch off for reduced motion. At night they glow
+    // faintly, like luminous paint.
+    setClock() {
+        const clock = this.roomChildren["clock"];
+        if (!clock) return;
+
+        // The clock leans on the wardrobe at an angle: find the face normal
+        // from the centre pin's offset off the disc (both in clock space).
+        const centre = (mesh) => {
+            mesh.geometry.computeBoundingBox();
+            return mesh.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrix);
+        };
+        let disc = null;
+        let pin = null;
+        clock.children.forEach((m) => {
+            if (!m.isMesh) return;
+            m.geometry.computeBoundingBox();
+            const size = m.geometry.boundingBox.getSize(new THREE.Vector3()).length();
+            if (!disc || size > disc.size) { if (disc) pin = disc; disc = { m, size }; }
+            else pin = { m, size };
+        });
+        const discCentre = disc ? centre(disc.m) : new THREE.Vector3();
+        const normal = new THREE.Vector3(-0.55, 0, 0.835);
+        if (pin) {
+            const offset = centre(pin.m).sub(discCentre).setY(0);
+            if (offset.lengthSq() > 1e-6) normal.copy(offset.normalize());
+        }
+
+        const pivot = new THREE.Group();
+        pivot.position.copy(discCentre).addScaledVector(normal, 0.04);
+        pivot.quaternion.setFromUnitVectors(new THREE.Vector3(-1, 0, 0), normal);
+        clock.add(pivot);
+
+        this.clockMaterial = new THREE.MeshStandardMaterial({
+            color: "#273b78",
+            emissive: new THREE.Color("#f6e7c4"),
+            emissiveIntensity: 0,
+            roughness: 0.6,
+        });
+        const hand = (length, width) => {
+            const geometry = new THREE.BoxGeometry(0.012, length, width);
+            geometry.translate(0, length / 2 - 0.03, 0);
+            const mesh = new THREE.Mesh(geometry, this.clockMaterial);
+            pivot.add(mesh);
+            return mesh;
+        };
+        // Local frame: -x is the face normal, +y is 12 o'clock, +z is 3 o'clock.
+        this.hourHand = hand(0.17, 0.034);
+        this.minuteHand = hand(0.26, 0.022);
+        this.clockMinute = -1;
+    }
+
+    updateClock() {
+        if (!this.hourHand) return;
+        const now = new Date();
+        const minute = now.getHours() * 60 + now.getMinutes();
+        if (minute === this.clockMinute) return;
+        this.clockMinute = minute;
+        // Rotation about +x turns +y (12 o'clock) toward +z (3 o'clock).
+        const h = (minute / 60) % 12;
+        this.hourHand.rotation.x = (h / 12) * Math.PI * 2;
+        this.minuteHand.rotation.x = (now.getMinutes() / 60) * Math.PI * 2;
+    }
+
     switchTheme(theme) {
         GSAP.to(this.lampGlow, {
             value: theme === "dark" ? 1 : 0,
+            duration: 1.2,
+            ease: "power2.inOut",
         });
     }
 
@@ -176,6 +286,15 @@ export default class Room {
         if (this.lanternGlass) {
             const base = this.lanternGlass.userData.baseOpacity;
             this.lanternGlass.opacity = base + (1 - base) * 0.4 * glow;
+        }
+        if (this.clockMaterial) {
+            this.clockMaterial.emissiveIntensity = 0.55 * glow;
+        }
+        if (this.windowGlass) {
+            const { day, night } = this.windowSky;
+            this.windowGlass.color.lerpColors(day.color, night.color, glow);
+            this.windowGlass.emissive.lerpColors(day.emissive, night.emissive, glow);
+            this.windowGlass.emissiveIntensity = day.intensity + (night.intensity - day.intensity) * glow;
         }
 
         // Light distances/intensities don't inherit the parent scale, so scale
@@ -191,6 +310,13 @@ export default class Room {
         };
         apply(this.lanternLight, this.lantern, this.lanternLightBase);
         apply(this.deskLight, this.bedBody, this.deskLightBase);
+        apply(this.screenLight, this.pc, this.screenLightBase);
+
+        // A candle-slow breath in the lantern (two detuned sines, +-6%).
+        if (this.lanternLight && glow > 0 && !this.reduceMotion) {
+            const t = performance.now() * 0.001;
+            this.lanternLight.intensity *= 1 + 0.04 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.1 + 1.7);
+        }
     }
 
     //NOTE FOR ANIMATION SETUP
@@ -219,6 +345,7 @@ export default class Room {
 
         this.actualRoom.rotation.y = this.lerp.current;
         this.updateLamps();
+        this.updateClock();
         //NOTE FOR ANIMATION SETUP
         // this.mixer.update(this.time.delta * 0.0009);
     }

@@ -16,6 +16,8 @@ export default class Resources extends EventEmitter {
         this.items = {};
         this.queue = this.assets.length;
         this.loaded = 0;
+        this.video = {};
+        this.videoTexture = {};
 
         this.setLoaders();
         this.startLoading();
@@ -30,20 +32,18 @@ export default class Resources extends EventEmitter {
     startLoading() {
         for (const asset of this.assets) {
             if (asset.type === "glbModel") {
+                this.loadingModel = true;
                 this.loaders.gltfLoader.load(asset.path, (file) => {
+                    this.startVideos();
                     this.singleAssetLoad(asset, file);
                 })
             } else if (asset.type === "videoTexture") {
-                this.video = {};
-                this.videoTexture = {};
-
                 this.video[asset.name] = document.createElement("video");
-                this.video[asset.name].src = asset.path;
+                this.video[asset.name].dataset.src = asset.path;
                 this.video[asset.name].muted = true;
                 this.video[asset.name].playsInline = true;
                 this.video[asset.name].autoPlay = true;
                 this.video[asset.name].loop = true;
-                this.video[asset.name].play();
 
                 this.videoTexture[asset.name] = new THREE.VideoTexture(
                     this.video[asset.name]
@@ -57,6 +57,20 @@ export default class Resources extends EventEmitter {
                 this.singleAssetLoad(asset, this.videoTexture[asset.name]);
             }
         }
+        if (!this.loadingModel) this.startVideos();
+    }
+
+    // The videos (~4.8 MB) only appear once the furniture pops in, so they start
+    // downloading after the model instead of splitting its bandwidth.
+    startVideos() {
+        Object.values(this.video).forEach((video) => {
+            if (video.src) return;
+            video.src = video.dataset.src;
+            // Autoplay can be refused or interrupted (the render scheduler pauses
+            // off-screen videos); that is not an error.
+            const playing = video.play();
+            if (playing && playing.catch) playing.catch(() => {});
+        });
     }
 
 

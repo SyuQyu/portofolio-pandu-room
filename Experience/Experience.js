@@ -3,6 +3,7 @@ import * as THREE from "three"
 import Sizes from "./Utils/Sizes.js"
 import Time from "./Utils/Time.js"
 import Resources from "./Utils/Resources.js"
+import RenderScheduler from "./Utils/RenderScheduler.js"
 import assets from "./Utils/assets.js"
 
 import Camera from "./Camera.js"
@@ -30,7 +31,15 @@ export default class Experience {
         this.theme = new Theme();
         this.world = new World();
         this.preloader = new Preloader();
-        
+        // `?nosched` (dev only) renders every frame, for A/B measurements.
+        const noScheduler = import.meta.env.DEV && new URLSearchParams(location.search).has("nosched");
+        if (!noScheduler) this.scheduler = new RenderScheduler({
+            scene: this.scene,
+            camera: this.camera.orthographicCamera,
+            renderer: this.renderer.renderer,
+            videos: Object.values(this.resources.video || {}),
+        });
+        this.world.on("worldready", () => this.scheduler && this.scheduler.setVideoMeshes());
 
         this.preloader.on("enablecontrols", () => {
             this.controls = new Controls();
@@ -50,6 +59,12 @@ export default class Experience {
         this.world.resize();
 
         this.renderer.resize();
+        this.requestRender();
+    }
+
+    // For anything that changes the image outside transforms, GSAP tweens or videos.
+    requestRender(){
+        if (this.scheduler) this.scheduler.requestRender();
     }
 
     update(){
@@ -59,6 +74,10 @@ export default class Experience {
         // NOTE FOR ANIMATION SETUP
         this.world.update();
 
-        this.renderer.update();
+        // Render on demand: skip frames where nothing on screen changed.
+        if (!this.scheduler || this.scheduler.shouldRender()) {
+            this.renderer.update();
+            if (this.scheduler) this.scheduler.afterRender();
+        }
     }
 }

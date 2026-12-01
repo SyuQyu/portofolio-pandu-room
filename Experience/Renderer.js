@@ -21,8 +21,15 @@ export default class Renderer {
         });
         this.renderer.physicallyCorrectLights = true;
         this.renderer.outputEncoding = THREE.sRGBEncoding;
-        this.renderer.toneMapping = THREE.CineonToneMapping;
-        this.renderer.toneMappingExposure = 1.75;
+        // Linear, like Blender's "Standard" view: the model's pastel albedos
+        // come through clean. The light rig (Environment.js) is balanced so a
+        // white wall in full sun lands just under 1.0 instead of being tone
+        // mapped down; ACES/Cineon both greyed the pastels and Cineon at 1.75
+        // burned the walls and bedding out.
+        this.renderer.toneMapping = THREE.LinearToneMapping;
+        this.renderer.toneMappingExposure = 1;
+        // Matches the ground's far tone, for any frame before the floor draws.
+        this.renderer.setClearColor("#aebbd6", 1);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.setSize(this.sizes.width, this.sizes.height);
