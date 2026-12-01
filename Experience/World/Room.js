@@ -62,15 +62,21 @@ export default class Room {
             //     child.scale.set(0, 0, 0)
             // }
             if (child.name === "painting") {
+                // Frames that the 3D renders gallery borrows while it is on screen
+                // (see RenderFrames.js): the pink one is landscape (640x360 video), the
+                // blue one portrait (640x1138).
+                this.frames = {};
                 if (child.children[1].material.name === "picture 1") {
                     child.children[1].material = new THREE.MeshBasicMaterial({
                         map: this.resources.items.painting1,
                     });
+                    this.frames.wide = { mesh: child.children[1], aspect: 640 / 360 };
                 }
                 if (child.children[5].material.name === "picture 2") {
                     child.children[5].material = new THREE.MeshBasicMaterial({
                         map: this.resources.items.painting2,
                     });
+                    this.frames.tall = { mesh: child.children[5], aspect: 640 / 1138 };
                 }
                 if (child.children[3].material.name === "picture 3") {
                     child.children[3].material = new THREE.MeshBasicMaterial({
@@ -347,7 +353,8 @@ export default class Room {
             this.lerp.ease
         );
 
-        this.actualRoom.rotation.y = this.lerp.current;
+        // The mouse sway is held still while the camera frames a picture on the wall.
+        this.actualRoom.rotation.y = this.lerp.current * (1 - (this.focusHold || 0));
         this.updateLamps();
         this.updateClock();
         //NOTE FOR ANIMATION SETUP

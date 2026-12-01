@@ -717,12 +717,47 @@ a { color: inherit; }
 .tile-title { margin-top: 12px; font-weight: 700; font-size: var(--step-0); line-height: 1.35; }
 .tile-meta { margin-top: 2px; font-size: 13px; opacity: 0.75; }
 
-.renders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
-.render { margin: 0; }
-.render.wide { grid-column: span 2; }
-.render img { display: block; width: 100%; height: auto; border-radius: 12px; }
-.render figcaption { margin-top: 8px; font-size: 14px; font-weight: 600; line-height: 1.4; }
-.render figcaption span { display: block; font-weight: 400; font-size: 13px; opacity: 0.75; }
+/* 3D renders: no gallery in the panel. Each figure is an empty scroll step while the
+   panel turns see-through and the camera frames the render on the wall. The image stays
+   in the document (screen readers, the frame's texture source) but takes no space. */
+.renders { margin-top: 32px; }
+.render { position: relative; height: 65vh; margin: 0; }
+.render img,
+.render figcaption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What is on the wall right now: a quiet caption in the panel's corner. */
+.render-now {
+  position: fixed;
+  left: 108px;
+  bottom: 48px;
+  z-index: 9999997;
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  color: var(--color-text);
+  /* A solid label, not a scrim: it sits over the 3D, so it carries its own ground. */
+  background-color: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity var(--t-state) var(--ease-out), translate var(--t-state) var(--ease-out), color 0.5s;
+}
+.render-now.is-visible { opacity: 1; translate: 0 0; }
+.render-now-count { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.render-now-title { font-family: var(--font-display); font-stretch: 125%; font-size: var(--step-2); font-weight: 700; line-height: 1.1; }
+.render-now-kind { font-size: 14px; opacity: 0.75; }
+@media (max-width: 968px) {
+  .render-now { left: 40px; right: 16px; bottom: 24px; padding: 10px 14px; }
+}
 
 .repos { list-style: none; margin-top: 24px; border-top: 1px solid var(--color-line); }
 .repos li { padding: 18px 0; border-bottom: 1px solid var(--color-line); }
@@ -753,8 +788,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
 @media (max-width: 968px) {
   .section-lead { font-size: var(--step-1); }
   .tiles { grid-template-columns: 1fr; }
-  .renders { grid-template-columns: 1fr; }
-  .render.wide { grid-column: auto; }
+  
   .facts > div { grid-template-columns: 1fr; gap: 2px; }
   .sub-title { margin-top: 80px; font-size: var(--step-2); }
 }
@@ -995,8 +1029,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
 .tile:hover .tile-title, .tile:focus-visible .tile-title { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .tile:focus-visible { outline-offset: 6px; border-radius: 12px; }
 
-.render img { transition: translate var(--t-state) var(--ease-out); }
-.render:hover img { translate: 0 -3px; }
 
 .repos li strong { display: inline-block; transition: translate var(--t-state) var(--ease-out); }
 .repos li:hover strong, .repos li:focus-within strong { translate: 4px 0; }

@@ -130,7 +130,10 @@ export default class RenderScheduler {
         }
         const wanted = new Map();
         this.videoMeshes.forEach(({ mesh, video }) => {
-            const shown = !hidden && mesh.matrixWorld.getMaxScaleOnAxis() > 1e-3 && this.frustum.intersectsObject(mesh);
+            // A frame can borrow its mesh for a still image (RenderFrames.js); its
+            // video only plays while it is actually on the mesh.
+            const onMesh = mesh.material.map && mesh.material.map.image === video;
+            const shown = !hidden && onMesh && mesh.matrixWorld.getMaxScaleOnAxis() > 1e-3 && this.frustum.intersectsObject(mesh);
             wanted.set(video, wanted.get(video) || shown);
         });
         wanted.forEach((shown, video) => {

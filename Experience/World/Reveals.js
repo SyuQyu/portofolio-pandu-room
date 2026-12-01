@@ -58,7 +58,6 @@ export default class Reveals {
             [".sub-title", null],
             [".cards", "> .card"],
             [".tiles", "> .tile"],
-            [".renders", "> .render"],
             [".repos", "> li"],
         ];
 

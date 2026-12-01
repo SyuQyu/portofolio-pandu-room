@@ -239,9 +239,18 @@ export default class Preloader extends EventEmitter {
         window.addEventListener("touchmove", this.touchMove);
         this.keyEvent = this.onKey.bind(this);
         window.addEventListener("keydown", this.keyEvent);
+        // Nobody scrolled within 5 s of the welcome line: open the room anyway.
+        this.autoStart = setTimeout(() => {
+            this.removeEventListeners();
+            this.playSecondIntro();
+        }, 5000);
     }
 
     async playSecondIntro() {
+        // Scroll, touch, key and the 5 s timer can all ask; only the first one counts.
+        if (this.secondStarted) return;
+        this.secondStarted = true;
+        clearTimeout(this.autoStart);
         this.moveFlag = false;
         this.scaleFlag = true;
         await this.secondIntro();

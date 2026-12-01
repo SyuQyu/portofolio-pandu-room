@@ -97,10 +97,12 @@ function projectsSection() {
         )
         .join("");
 
+    // The renders are shown on the room's wall frames (Experience/World/RenderFrames.js):
+    // each figure is one scroll step, its image only the source the frame is painted from.
     const gallery = renders
         .map(
-            (r) => `
-        <figure class="render ${r.h > r.w ? "tall" : "wide"}">
+            (r, i) => `
+        <figure class="render ${r.h > r.w ? "tall" : "wide"}" data-index="${i + 1}" data-title="${esc(r.title)}" data-kind="${esc(r.kind)}">
             <img src="${esc(r.image)}" alt="${esc(r.title)}, ${esc(r.kind)} render made in Blender" loading="lazy" width="${r.w}" height="${r.h}">
             <figcaption>${esc(r.title)} <span>${esc(r.kind)}</span></figcaption>
         </figure>`
@@ -135,7 +137,7 @@ function projectsSection() {
         <div class="tiles">${worlds}</div>
 
         <h2 class="sub-title" id="work-renders" tabindex="-1">3D renders</h2>
-        <p class="section-text">Environments modeled, lit and rendered in Blender.</p>
+        <p class="section-text">Environments modeled, lit and rendered in Blender. Keep scrolling: they hang on the wall.</p>
         <div class="renders">${gallery}</div>
 
         <h2 class="sub-title" id="work-github" tabindex="-1">From GitHub</h2>
