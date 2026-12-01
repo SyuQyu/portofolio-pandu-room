@@ -45,8 +45,25 @@
         </svg>
       </div>
     </div>
+    <nav class="jump-nav" aria-label="Sections">
+      <ol class="jump-list">
+        <li><a class="jump-link" href="#top" data-jump="home" style="--accent: var(--color-text)"><span class="jump-num" aria-hidden="true">00</span><span class="jump-label">Home</span></a></li>
+        <li><a class="jump-link" href="#about" data-jump="about" style="--accent: var(--color-blue)"><span class="jump-num" aria-hidden="true">01</span><span class="jump-label">About</span></a></li>
+        <li><a class="jump-link" href="#experience" data-jump="experience" style="--accent: var(--color-pink)"><span class="jump-num" aria-hidden="true">02</span><span class="jump-label">Experience</span></a></li>
+        <li>
+          <a class="jump-link" href="#projects" data-jump="projects" style="--accent: var(--color-purple)"><span class="jump-num" aria-hidden="true">03</span><span class="jump-label">Work</span></a>
+          <ol class="jump-sub" aria-label="Work, by part" style="--accent: var(--color-purple)">
+            <li><a class="jump-sublink" href="#work-selected" data-jump="work-selected"><span class="jump-tip">Selected work</span></a></li>
+            <li><a class="jump-sublink" href="#work-roblox" data-jump="work-roblox"><span class="jump-tip">Roblox worlds</span></a></li>
+            <li><a class="jump-sublink" href="#work-renders" data-jump="work-renders"><span class="jump-tip">3D renders</span></a></li>
+            <li><a class="jump-sublink" href="#work-github" data-jump="work-github"><span class="jump-tip">From GitHub</span></a></li>
+          </ol>
+        </li>
+        <li><a class="jump-link" href="#contact" data-jump="contact" style="--accent: var(--color-green)"><span class="jump-num" aria-hidden="true">04</span><span class="jump-label">Contact</span></a></li>
+      </ol>
+    </nav>
     <div class="page-wrapper" asscroll>
-      <section class="hero">
+      <section class="hero" id="top">
         <div class="hero-wrapper">
           <div class="arrow-svg-wrapper" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" height="24" width="24">
@@ -55,7 +72,7 @@
           </div>
           <div class="intro-text">Welcome to my portfolio!</div>
           <div class="hero-main">
-            <h1 class="hero-main-title">Pandu Utomo</h1>
+            <h1 class="hero-main-title" tabindex="-1">Pandu Utomo</h1>
             <p class="hero-main-description">Full-stack Developer | 3D Artist</p>
           </div>
 
@@ -73,7 +90,7 @@
           <div class="progress-bar blue-background"></div>
         </div>
         <div class="section-intro-wrapper">
-          <h2 class="section-title">
+          <h2 tabindex="-1" class="section-title">
             <span class="section-title-text">About Me</span>
             <span class="section-title-decoration styleOne"></span>
             <span class="section-title-decoration styleTwo"></span>
@@ -91,7 +108,7 @@
           <div class="progress-bar pink-background"></div>
         </div>
         <div class="section-intro-wrapper pink-text pink-border">
-          <h2 class="section-title pink-text pink-border">
+          <h2 tabindex="-1" class="section-title pink-text pink-border">
             <span class="section-title-text pink-text">Experience</span>
             <span class="section-title-decoration styleOne pink-border"></span>
             <span class="section-title-decoration styleTwo pink-border"></span>
@@ -109,7 +126,7 @@
           <div class="progress-bar purple-background"></div>
         </div>
         <div class="section-intro-wrapper purple-text purple-border">
-          <h2 class="section-title purple-text purple-border">
+          <h2 tabindex="-1" class="section-title purple-text purple-border">
             <span class="section-title-text purple-text">My Work</span>
             <span class="section-title-decoration styleOne purple-border"></span>
             <span class="section-title-decoration styleTwo purple-border"></span>
@@ -127,7 +144,7 @@
           <div class="progress-bar green-background"></div>
         </div>
         <div class="section-intro-wrapper green-text green-border">
-          <h2 class="section-title green-text green-border">
+          <h2 tabindex="-1" class="section-title green-text green-border">
             <span class="section-title-text green-text">Contact Me</span>
             <span class="section-title-decoration styleOne green-border"></span>
             <span class="section-title-decoration styleTwo green-border"></span>

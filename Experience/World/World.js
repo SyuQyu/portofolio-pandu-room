@@ -34,6 +34,9 @@ export default class World extends EventEmitter{
         if(this.environment) {
             this.environment.switchTheme(theme);
         }
+        if(this.room) {
+            this.room.switchTheme(theme);
+        }
     }
 
     resize() {

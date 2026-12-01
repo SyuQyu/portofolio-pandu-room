@@ -119,19 +119,26 @@ function projectsSection() {
         .join("");
 
     return `
-        <h2 class="sub-title first">Selected work</h2>
+        <nav class="work-index" aria-label="Parts of my work">
+            <a href="#work-selected" data-jump="work-selected"><span>3.1</span>Selected work</a>
+            <a href="#work-roblox" data-jump="work-roblox"><span>3.2</span>Roblox worlds</a>
+            <a href="#work-renders" data-jump="work-renders"><span>3.3</span>3D renders</a>
+            <a href="#work-github" data-jump="work-github"><span>3.4</span>From GitHub</a>
+        </nav>
+
+        <h2 class="sub-title first" id="work-selected" tabindex="-1">Selected work</h2>
         <p class="section-text">Shipped, real-world sites and systems.</p>
         <div class="cards">${shipped}</div>
 
-        <h2 class="sub-title">Roblox worlds</h2>
+        <h2 class="sub-title" id="work-roblox" tabindex="-1">Roblox worlds</h2>
         <p class="section-text">Published experiences I built and scripted (${esc(robloxRoles)}).</p>
         <div class="tiles">${worlds}</div>
 
-        <h2 class="sub-title">3D renders</h2>
+        <h2 class="sub-title" id="work-renders" tabindex="-1">3D renders</h2>
         <p class="section-text">Environments modeled, lit and rendered in Blender.</p>
         <div class="renders">${gallery}</div>
 
-        <h2 class="sub-title">From GitHub</h2>
+        <h2 class="sub-title" id="work-github" tabindex="-1">From GitHub</h2>
         <ul class="repos">${repos}</ul>`;
 }
 
@@ -139,7 +146,7 @@ function contactSection() {
     return `
         <p class="section-lead">Build something worth remembering.</p>
         <p class="section-text">Hiring, a freelance build, or a sharp idea that needs both code and craft. The inbox is open and replies are quick.</p>
-        <a class="cta" href="mailto:pandu.utomo.2002@gmail.com">Email me</a>
+        <a class="cta" href="mailto:pandu.utomo.2002@gmail.com"><span>Email me</span><svg class="cta-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <dl class="facts contact-list">
             ${contact
                 .map((c) => `<div><dt>${esc(c.label)}</dt><dd>${c.href ? ext(c.href, c.value) : esc(c.value)}</dd></div>`)

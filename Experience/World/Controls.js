@@ -3,6 +3,15 @@ import * as THREE from "three"
 import GSAP from 'gsap';
 import { ScrollTrigger } from "gsap/ScrollTrigger.js";
 import ASScroll from '@ashthornton/asscroll'
+import Navigation from "./Navigation.js"
+import Reveals from "./Reveals.js"
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Camera/room moves trail the scroll by a little over a second and ease in and out of
+// each spacer, so a flick of the wheel never makes the room lurch. Reduced motion: no lag.
+const MOVE_SCRUB = reduceMotion ? true : 1.2;
+const PANEL_SCRUB = reduceMotion ? true : 0.8;
+const MOVE_DEFAULTS = { ease: "sine.inOut" };
 
 export default class Controls {
     constructor() {
@@ -28,13 +37,16 @@ export default class Controls {
 
         this.setSmoothScroll();
         this.setScrollTrigger();
+        this.reveals = new Reveals();
+        this.navigation = new Navigation(this.asscroll);
 
     }
 
     setupASScroll() {
         // https://github.com/ashthornton/asscroll
         const asscroll = new ASScroll({
-            ease: 0.3,
+            // 0.3 was close to a raw wheel step; 0.1 glides without feeling detached.
+            ease: reduceMotion ? 1 : 0.1,
             disableRaf: true
         });
 
@@ -87,11 +99,12 @@ export default class Controls {
                 this.rectLight.width = 0.7;
                 //NOTE First Section ---------------------------------------
                 this.firstMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".first-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 })
@@ -103,11 +116,12 @@ export default class Controls {
 
                 //NOTE Second Section ---------------------------------------
                 this.secondMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".second-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.room.position, {
@@ -131,11 +145,12 @@ export default class Controls {
 
                 //NOTE Third Section ---------------------------------------
                 this.thirdMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".third-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.camera.orthographicCamera.position, {
@@ -145,11 +160,12 @@ export default class Controls {
 
                 //NOTE Fourth Section ---------------------------------------
                 this.fourthMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".fourth-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.camera.orthographicCamera.position, {
@@ -167,11 +183,12 @@ export default class Controls {
                 this.rectLight.width = 0.4;
                 //NOTE First Section ---------------------------------------
                 this.firstMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".first-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.room.scale, {
@@ -182,11 +199,12 @@ export default class Controls {
 
                     //NOTE Second Section ---------------------------------------
                     this.secondMoveTimeline = new GSAP.timeline({
-                        scrollTrigger: {
+                    defaults: MOVE_DEFAULTS,
+                    scrollTrigger: {
                             trigger: ".second-move",
                             start: "top top",
                             end: "bottom bottom",
-                            scrub: 0.6,
+                            scrub: MOVE_SCRUB,
                             invalidateOnRefresh: true
                         }
                     }).to(this.room.scale, {
@@ -200,11 +218,12 @@ export default class Controls {
 
                 //NOTE Third Section ---------------------------------------
                 this.thirdMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".third-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.room.scale, {
@@ -218,11 +237,12 @@ export default class Controls {
 
                 //NOTE Fourth Section ---------------------------------------
                 this.fourthMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".fourth-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.room.scale, {
@@ -249,7 +269,7 @@ export default class Controls {
                                 trigger: section,
                                 start: "top bottom",
                                 end: "top top",
-                                scrub: 0.6
+                                scrub: PANEL_SCRUB
                             }
                         })
                         GSAP.to(section, {
@@ -258,7 +278,7 @@ export default class Controls {
                                 trigger: section,
                                 start: "bottom bottom",
                                 end: "bottom top",
-                                scrub: 0.6
+                                scrub: PANEL_SCRUB
                             }
                         })
                     } else {
@@ -268,7 +288,7 @@ export default class Controls {
                                 trigger: section,
                                 start: "top bottom",
                                 end: "top top",
-                                scrub: 0.6
+                                scrub: PANEL_SCRUB
                             }
                         })
                         GSAP.to(section, {
@@ -277,7 +297,7 @@ export default class Controls {
                                 trigger: section,
                                 start: "bottom bottom",
                                 end: "bottom top",
-                                scrub: 0.6
+                                scrub: PANEL_SCRUB
                             }
                         })
                     }
@@ -287,7 +307,7 @@ export default class Controls {
                             trigger: section,
                             start: "top top",
                             end: "bottom bottom",
-                            scrub: 0.4,
+                            scrub: reduceMotion ? true : 0.4,
                             pin: this.progressWrapper,
                             pinSpacing: false
                         }
@@ -297,11 +317,12 @@ export default class Controls {
                 //NOTE All Animation
                 //NOTE First Section ---------------------------------------
                 this.firstMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".first-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.circleFirst.scale, {
@@ -312,11 +333,12 @@ export default class Controls {
 
                 //NOTE Second Section ---------------------------------------
                 this.secondMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".second-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.circleSecond.scale, {
@@ -329,11 +351,12 @@ export default class Controls {
 
                 //NOTE Third Section ---------------------------------------
                 this.thirdMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".third-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.circleThird.scale, {
@@ -344,11 +367,12 @@ export default class Controls {
 
                 //NOTE Fourth Section ---------------------------------------
                 this.fourthMoveTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".fourth-move",
                         start: "top top",
                         end: "bottom bottom",
-                        scrub: 0.6,
+                        scrub: MOVE_SCRUB,
                         invalidateOnRefresh: true
                     }
                 }).to(this.circleFourth.scale, {
@@ -359,6 +383,7 @@ export default class Controls {
 
                 //NOTE mini platform animation
                 this.secondPartTimeline = new GSAP.timeline({
+                    defaults: MOVE_DEFAULTS,
                     scrollTrigger: {
                         trigger: ".fourth-move",
                         start: "center center",

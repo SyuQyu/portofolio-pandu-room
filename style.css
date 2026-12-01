@@ -240,7 +240,7 @@ body {
   width: 20px;
   height: 20px;
   background-color: var(--color-background);
-  transition: all 0.2s ease-in-out;
+  transition: left 0.2s ease-in-out, transform 0.2s ease-in-out, background-color 0.5s;
 }
 
 .toggle-button:hover .toggle-circle {
@@ -613,8 +613,8 @@ a { color: inherit; }
 
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 32px; }
 .tile { display: flex; flex-direction: column; text-decoration: none; }
-.tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; transition: transform 0.4s ease-out; }
-.tile:hover img { transform: translateY(-4px); }
+.tile img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; transition: transform 0.4s ease-out; }
+
 .tile-title { margin-top: 12px; font-weight: 700; font-size: 16px; }
 .tile-meta { margin-top: 2px; font-size: 13px; opacity: 0.75; }
 
@@ -643,7 +643,7 @@ a { color: inherit; }
   text-decoration: none;
   transition: transform 0.2s ease-out;
 }
-.cta:hover { transform: translateY(-2px); }
+
 .contact-list { margin-top: 56px; }
 .footer-note { margin-top: 64px; font-size: 13px; opacity: 0.7; }
 
@@ -661,4 +661,268 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
 @media (prefers-reduced-motion: reduce) {
   .arrow-svg-wrapper { animation: none; }
   .tile img, .cta { transition: none; }
+}
+
+
+/* Motion tokens -------------------------------------------------------------*/
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-quick: 160ms;
+  --t-state: 280ms;
+}
+.light-theme { --nav-ink: #2b2d31; }
+.dark-theme { --nav-ink: #3a4466; }
+
+/* Programmatic focus targets after a jump: no ring on the heading itself. */
+[tabindex="-1"]:focus { outline: none; }
+
+/* Jump nav ------------------------------------------------------------------
+   A slim rail in the outer gutter. It echoes the panels' own 01-04 section
+   numbers, so the rail and the page share one counting system. */
+.jump-nav {
+  position: fixed;
+  top: 50%;
+  left: clamp(16px, 1.6vw, 28px);
+  z-index: 9999998;
+  transform: translateY(-50%);
+  visibility: hidden;
+}
+.jump-nav.is-ready { visibility: visible; }
+
+.jump-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 5px;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  transition: background-color 0.5s, border-color 0.5s;
+}
+.jump-list > li { display: flex; flex-direction: column; align-items: center; }
+
+.jump-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px 10px;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: 999px;
+}
+
+.jump-num {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--t-state) var(--ease-out);
+}
+/* The active marker: a disc in the section's own accent, grown in place. */
+.jump-num::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background-color: var(--accent);
+  transform: scale(0);
+  transition: transform var(--t-state) var(--ease-out), background-color 0.5s;
+}
+.jump-link[aria-current] .jump-num { color: var(--nav-ink); }
+.jump-link[data-jump="home"][aria-current] .jump-num { color: var(--color-background); }
+.jump-link[aria-current] .jump-num::before { transform: scale(1); }
+.jump-link:hover .jump-num::before { transform: scale(0.72); }
+.jump-link[aria-current]:hover .jump-num::before { transform: scale(1); }
+.jump-link:active .jump-num::before { transform: scale(0.88); }
+
+.jump-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  transition: opacity var(--t-quick) var(--ease-out);
+}
+.jump-link:hover .jump-label,
+.jump-link:focus-visible .jump-label,
+.jump-link[aria-current] .jump-label { opacity: 1; }
+
+/* The four parts of Work: short ticks under the Work label. */
+.jump-sub {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: -2px 0 6px;
+}
+.jump-sublink {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 6px;
+}
+.jump-sublink::before {
+  content: "";
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--color-text);
+  opacity: 0.35;
+  transform: scaleX(0.6);
+  transition: transform var(--t-state) var(--ease-out), opacity var(--t-quick);
+}
+.jump-sublink:hover::before { opacity: 0.8; transform: scaleX(1); }
+.jump-sublink[aria-current]::before { opacity: 1; transform: scaleX(1); }
+
+/* Name tags for the ticks: on hover and on keyboard focus, never hover-only. */
+.jump-tip {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-6px, -50%);
+  transition: opacity var(--t-quick) var(--ease-out), transform var(--t-state) var(--ease-out);
+}
+.jump-sublink:focus-visible .jump-tip { opacity: 1; transform: translate(0, -50%); }
+@media (hover: hover) {
+  .jump-sublink:hover .jump-tip { opacity: 1; transform: translate(0, -50%); }
+}
+
+.jump-link:focus-visible,
+.jump-sublink:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* Short screens and the single-column layout: numbers only, names as tags. */
+@media (max-height: 760px), (max-width: 968px) {
+  .jump-label {
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    writing-mode: horizontal-tb;
+    padding: 4px 10px;
+    white-space: nowrap;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    background-color: var(--color-background);
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-6px, -50%);
+    transition: opacity var(--t-quick) var(--ease-out), transform var(--t-state) var(--ease-out);
+  }
+  .jump-link[aria-current] .jump-label { opacity: 0; }
+  .jump-link:focus-visible .jump-label { opacity: 1; transform: translate(0, -50%); }
+  .jump-link { padding: 3px 2px; }
+}
+@media (hover: hover) and (max-height: 760px), (hover: hover) and (max-width: 968px) {
+  .jump-link:hover .jump-label { opacity: 1; transform: translate(0, -50%); }
+}
+
+/* Single column: the reading column starts ~34px in at 390px, so the rail stays
+   inside a 30px strip and never sits over text. */
+@media (max-width: 968px) {
+  .jump-nav { left: 3px; }
+  .jump-list { padding: 4px 2px; gap: 2px; }
+  .jump-link { padding: 3px 0; }
+  .jump-num { width: 20px; height: 20px; font-size: 9px; }
+  .jump-sublink { width: 20px; height: 20px; }
+  .jump-sublink::before { width: 8px; }
+}
+
+/* Inline index at the top of the long Work panel. */
+.work-index {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 96px;
+  border-top: 1px solid var(--color-line);
+}
+.work-index a {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+  font-weight: 600;
+  text-decoration: none;
+}
+.work-index a:nth-child(odd) { padding-right: 16px; }
+.work-index span {
+  font-size: 12px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--t-quick);
+}
+.work-index a:hover span, .work-index a:focus-visible span { opacity: 1; }
+.work-index a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+@media (max-width: 480px) {
+  .work-index { grid-template-columns: 1fr; }
+  .work-index a:nth-child(odd) { padding-right: 0; }
+}
+
+/* Hover / focus / press states -----------------------------------------------
+   Hover motion uses the individual translate / scale properties so it never
+   fights the reveal tweens, which drive transform. */
+.card { transition: border-color var(--t-state); }
+.card img { transition: scale 600ms var(--ease-out); }
+.card:hover img, .card:focus-within img { scale: 1.035; }
+.card:hover, .card:focus-within { border-color: color-mix(in srgb, var(--color-text) 35%, transparent); }
+
+.tile img { transition: translate var(--t-state) var(--ease-out); }
+.tile:hover img, .tile:focus-visible img { transform: none; translate: 0 -4px; }
+.tile:hover .tile-title, .tile:focus-visible .tile-title { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.tile:focus-visible { outline-offset: 6px; border-radius: 12px; }
+
+.render img { transition: translate var(--t-state) var(--ease-out); }
+.render:hover img { translate: 0 -3px; }
+
+.repos li strong { display: inline-block; transition: translate var(--t-state) var(--ease-out); }
+.repos li:hover strong, .repos li:focus-within strong { translate: 4px 0; }
+
+.chips li { transition: border-color var(--t-quick); }
+.chips li:hover { border-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transition: translate var(--t-quick) var(--ease-out), scale var(--t-quick) var(--ease-out);
+}
+.cta:hover { transform: none; translate: 0 -2px; }
+.cta:active { translate: 0 0; scale: 0.97; }
+.cta-arrow { fill: none; transition: translate var(--t-state) var(--ease-out); }
+.cta:hover .cta-arrow, .cta:focus-visible .cta-arrow { translate: 4px 0; }
+.cta:focus-visible { outline-offset: 4px; border-radius: 999px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jump-num, .jump-num::before, .jump-label, .jump-sublink::before, .jump-tip,
+  .card img, .tile img, .render img, .repos li strong, .cta, .cta-arrow {
+    transition: none;
+  }
+  .card:hover img, .card:focus-within img { scale: none; }
+  .tile:hover img, .tile:focus-visible img, .render:hover img,
+  .repos li:hover strong, .repos li:focus-within strong,
+  .cta:hover, .cta:hover .cta-arrow, .cta:focus-visible .cta-arrow { translate: none; }
 }

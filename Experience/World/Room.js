@@ -20,6 +20,7 @@ export default class Room {
         };
 
         this.setModel();
+        this.setLamps();
         //NOTE FOR ANIMATION SETUP
         // this.setAnimation();
         this.onMouseMove();
@@ -101,6 +102,97 @@ export default class Room {
 
         this.scene.add(this.actualRoom);
     }
+    // Night lighting: the garden lantern (child "lamp") and the desk lamp on the
+    // headboard (primitives of "bed_body") switch on in dark theme.
+    setLamps() {
+        const warm = new THREE.Color("#ff9440");
+        this.lampGlow = { value: 0 };
+        this.glowMaterials = [];
+
+        // Clone before touching: GLB materials can be shared with other meshes.
+        const makeGlow = (mesh, maxIntensity) => {
+            const material = mesh.material.clone();
+            material.emissive = warm.clone();
+            material.emissiveMap = null;
+            material.emissiveIntensity = 0;
+            mesh.material = material;
+            this.glowMaterials.push({ material, maxIntensity });
+            return material;
+        };
+
+        // Garden lantern: glass pane glows, metal frame ("Material.002") stays as is.
+        this.lantern = this.roomChildren["lamp"];
+        if (this.lantern) {
+            this.lantern.traverse((node) => {
+                if (node.isMesh && node.material && node.material.name === "glass") {
+                    const glass = makeGlow(node, 1.6);
+                    glass.userData.baseOpacity = glass.opacity;
+                    this.lanternGlass = glass;
+                }
+            });
+            this.lanternLight = new THREE.PointLight(warm, 0, 0, 2);
+            this.lanternLight.position.set(0, 0.19, 0); // centre of the glass box
+            this.lanternLight.castShadow = false;
+            this.lantern.add(this.lanternLight);
+        }
+
+        // Desk lamp on the headboard: part of the bed_body mesh group.
+        this.bedBody = this.roomChildren["bed_body"];
+        if (this.bedBody) {
+            this.bedBody.traverse((node) => {
+                if (!node.isMesh || !node.material) return;
+                const name = node.material.name;
+                if (name === "Bulb_LP.001_BAKED") makeGlow(node, 4);
+                if (name === "Lamp_Inside_L.001_BAKED") makeGlow(node, 1.5);
+            });
+            this.deskLight = new THREE.PointLight(warm, 0, 0, 2);
+            this.deskLight.position.set(0, -0.03, 0); // just under the bulb
+            this.deskLight.castShadow = false;
+            this.bedBody.add(this.deskLight);
+        }
+
+        // Base values at room scale 1; update() compensates for the room scale.
+        this.lanternLightBase = { intensity: 0.09, distance: 1.2 };
+        this.deskLightBase = { intensity: 0.06, distance: 1.0 };
+
+        const theme = this.experience.theme;
+        if (theme && theme.theme === "dark") {
+            this.lampGlow.value = 1;
+        }
+    }
+
+    switchTheme(theme) {
+        GSAP.to(this.lampGlow, {
+            value: theme === "dark" ? 1 : 0,
+        });
+    }
+
+    updateLamps() {
+        if (!this.lampGlow) return;
+        const glow = this.lampGlow.value;
+        this.glowMaterials.forEach(({ material, maxIntensity }) => {
+            material.emissiveIntensity = maxIntensity * glow;
+        });
+        if (this.lanternGlass) {
+            const base = this.lanternGlass.userData.baseOpacity;
+            this.lanternGlass.opacity = base + (1 - base) * 0.4 * glow;
+        }
+
+        // Light distances/intensities don't inherit the parent scale, so scale
+        // them with the room (inverse-square: intensity ~ scale^2), and gate on
+        // the lamp's own scale so nothing leaks before it has been revealed.
+        const roomScale = this.actualRoom.scale.x;
+        const apply = (light, owner, base) => {
+            if (!light) return;
+            const reveal = GSAP.utils.clamp(0, 1, owner.scale.x);
+            const s = roomScale * Math.min(owner.scale.x, 1);
+            light.intensity = base.intensity * glow * reveal * s * s;
+            light.distance = base.distance * Math.max(s, 0.001);
+        };
+        apply(this.lanternLight, this.lantern, this.lanternLightBase);
+        apply(this.deskLight, this.bedBody, this.deskLightBase);
+    }
+
     //NOTE FOR ANIMATION SETUP
     // setAnimation() {
     //     this.mixer = new THREE.AnimationMixer(this.actualRoom);
@@ -126,6 +218,7 @@ export default class Room {
         );
 
         this.actualRoom.rotation.y = this.lerp.current;
+        this.updateLamps();
         //NOTE FOR ANIMATION SETUP
         // this.mixer.update(this.time.delta * 0.0009);
     }

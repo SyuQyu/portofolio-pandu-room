@@ -13,6 +13,8 @@ export default class Preloader extends EventEmitter {
         this.camera = this.experience.camera;
         this.world = this.experience.world;
         this.device = this.sizes.device;
+        this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        this.controlsEnabled = false;
 
         this.sizes.on("switchdevice", (device) => {
             this.device = device;
@@ -79,6 +81,8 @@ export default class Preloader extends EventEmitter {
                 opacity: 1,
                 onComplete: resolve
             }, "samearrow")
+
+            if (this.reduceMotion) this.timeline.progress(1);
         })
     }
 
@@ -133,108 +137,47 @@ export default class Preloader extends EventEmitter {
                     yPercent: 0,
                     stagger: 0.07,
                     ease: "back.out(1.7)",
-                }, "sametime").to(this.roomChildren.bed.scale, {
+                }, "sametime")
+                // Scrolling unlocks here: the room and camera are already in place, so the
+                // visitor can move on while the furniture keeps assembling around them.
+                .call(() => this.enableControls(), null, "sametime+=0.2");
+
+            // The furniture pops are the build-up moment. They used to run strictly one
+            // after another (~8 s); overlapping them keeps the cascade but halves the wait.
+            [
+                "bed", "bed_body", "carpet", "clock", "table_pc_and_floor", "floor_table_item",
+                "keyboard", "monster_truck_blue", "painting", "pc", "shelf",
+                "storage_under_table", "succulent_plant", "wardrobe",
+            ].forEach((name, i) => {
+                this.secondTimeline.to(this.roomChildren[name].scale, {
                     x: 1,
                     y: 1,
                     z: 1,
                     ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.bed_body.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.carpet.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.clock.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.table_pc_and_floor.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.floor_table_item.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.keyboard.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.monster_truck_blue.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.painting.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.pc.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.shelf.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.storage_under_table.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.succulent_plant.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.wardrobe.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }).to(this.roomChildren.pc_chair.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                    ease: "back.out(2.2)",
-                    duration: 0.5,
-                }, "chairSame").to(this.roomChildren.pc_chair.rotation, {
-                    y: 4 * Math.PI + Math.PI / 9,
-                    ease: "power2.out",
-                    duration: 1,
-                }).to(".arrow-svg-wrapper", {
-                    opacity: 1,
-                    onComplete: resolve
-                }).set(this.roomChildren.mini_floor.scale, {
-                    x: 1,
-                    y: 1,
-                    z: 1,
-                }, "chairSame")
+                    duration: 0.4,
+                }, i === 0 ? undefined : "-=0.22");
+            });
+
+            this.secondTimeline.to(this.roomChildren.pc_chair.scale, {
+                x: 1,
+                y: 1,
+                z: 1,
+                ease: "back.out(2.2)",
+                duration: 0.4,
+            }, "chairSame").to(this.roomChildren.pc_chair.rotation, {
+                y: 4 * Math.PI + Math.PI / 9,
+                ease: "power2.out",
+                duration: 1,
+            }).to(".arrow-svg-wrapper", {
+                opacity: 1,
+                onComplete: resolve
+            }).set(this.roomChildren.mini_floor.scale, {
+                x: 1,
+                y: 1,
+                z: 1,
+            }, "chairSame")
+
+            if (this.reduceMotion) this.secondTimeline.progress(1);
 
         })
 
@@ -242,6 +185,15 @@ export default class Preloader extends EventEmitter {
 
     onScroll(e) {
         if (e.deltaY > 0) {
+            this.removeEventListeners();
+            this.playSecondIntro();
+        }
+    }
+
+    onKey(e) {
+        // Keyboard visitors had no way past the intro before.
+        if (["ArrowDown", "PageDown", " ", "Enter", "End"].includes(e.key)) {
+            e.preventDefault();
             this.removeEventListeners();
             this.playSecondIntro();
         }
@@ -265,6 +217,7 @@ export default class Preloader extends EventEmitter {
         window.removeEventListener("wheel", this.scrollOnceEvent);
         window.removeEventListener("touchstart", this.touchStart);
         window.removeEventListener("touchmove", this.touchMove);
+        window.removeEventListener("keydown", this.keyEvent);
     }
 
     async playIntro() {
@@ -276,6 +229,8 @@ export default class Preloader extends EventEmitter {
         window.addEventListener("wheel", this.scrollOnceEvent);
         window.addEventListener("touchstart", this.touchStart);
         window.addEventListener("touchmove", this.touchMove);
+        this.keyEvent = this.onKey.bind(this);
+        window.addEventListener("keydown", this.keyEvent);
     }
 
     async playSecondIntro() {
@@ -283,6 +238,12 @@ export default class Preloader extends EventEmitter {
         this.scaleFlag = true;
         await this.secondIntro();
         this.scaleFlag = false;
+        this.enableControls();
+    }
+
+    enableControls() {
+        if (this.controlsEnabled) return;
+        this.controlsEnabled = true;
         this.emit("enablecontrols");
     }
 

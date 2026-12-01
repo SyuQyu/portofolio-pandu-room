@@ -1,0 +1,186 @@
+import GSAP from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger.js";
+
+// Jump navigation: the section rail, the Work part ticks and the inline Work index.
+// Every jump is driven through ASScroll so ScrollTrigger (and the 3D timelines) see one
+// continuous scroll, never a teleport.
+const SECTIONS = ["home", "about", "experience", "projects", "contact"];
+const WORK_PARTS = ["work-selected", "work-roblox", "work-renders", "work-github"];
+
+export default class Navigation {
+    constructor(asscroll) {
+        this.asscroll = asscroll;
+        this.reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+        this.nav = document.querySelector(".jump-nav");
+        this.links = new Map();
+        document.querySelectorAll(".jump-nav [data-jump]").forEach((a) => this.links.set(a.dataset.jump, a));
+        this.proxy = { y: 0 };
+        this.positions = {};
+        this.last = { section: null, part: null, y: -1 };
+
+        this.onClick = this.onClick.bind(this);
+        this.cancel = this.cancel.bind(this);
+        this.measure = this.measure.bind(this);
+        this.tick = this.tick.bind(this);
+
+        document.addEventListener("click", this.onClick);
+        // Any manual input wins over a running jump.
+        window.addEventListener("wheel", this.cancel, { capture: true, passive: true });
+        window.addEventListener("touchstart", this.cancel, { capture: true, passive: true });
+        window.addEventListener("keydown", (e) => {
+            if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) this.cancel();
+        }, { capture: true });
+
+        ScrollTrigger.addEventListener("refresh", this.measure);
+        this.measure();
+        GSAP.ticker.add(this.tick);
+        this.show();
+    }
+
+    show() {
+        this.nav.classList.add("is-ready");
+        if (this.reduce.matches) return;
+        GSAP.from(".jump-list > li", {
+            opacity: 0,
+            x: -12,
+            duration: 0.5,
+            stagger: 0.06,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+        });
+    }
+
+    scrollY() {
+        return this.asscroll.currentPos;
+    }
+
+    docTop(el) {
+        return el.getBoundingClientRect().top + this.scrollY();
+    }
+
+    maxScroll() {
+        const wrapper = document.querySelector("[asscroll]");
+        return Math.max(0, wrapper.getBoundingClientRect().height - window.innerHeight);
+    }
+
+    // Where each jump lands. Sections land on the panel itself (past its empty top
+    // padding), so every 3D move before it has fully played.
+    targetFor(key) {
+        if (key === "home") return 0;
+        const vh = window.innerHeight;
+        if (WORK_PARTS.includes(key)) {
+            const el = document.getElementById(key);
+            return el ? this.docTop(el) - vh * 0.14 : null;
+        }
+        const section = document.getElementById(key);
+        if (!section) return null;
+        const intro = section.querySelector(".section-intro-wrapper");
+        return this.docTop(intro);
+    }
+
+    measure() {
+        [...SECTIONS, ...WORK_PARTS].forEach((key) => {
+            const y = this.targetFor(key);
+            if (y !== null) this.positions[key] = y;
+        });
+        this.last.y = -1;
+    }
+
+    onClick(e) {
+        const link = e.target.closest("[data-jump]");
+        if (!link) return;
+        e.preventDefault();
+        this.jumpTo(link.dataset.jump);
+    }
+
+    setScroll(y) {
+        this.asscroll.currentPos = y;
+        // Keep the native scroll position in step so keyboard and touch scrolling
+        // continue from here instead of snapping back.
+        window.scrollTo(0, y);
+    }
+
+    cancel() {
+        if (!this.tween) return;
+        this.tween.kill();
+        this.tween = null;
+    }
+
+    jumpTo(key) {
+        const raw = this.targetFor(key);
+        if (raw === null) return;
+        const y = GSAP.utils.clamp(0, this.maxScroll(), raw);
+        const from = this.scrollY();
+        const distance = Math.abs(y - from);
+        this.cancel();
+
+        const done = () => {
+            this.tween = null;
+            this.focusTarget(key);
+        };
+
+        if (this.reduce.matches || distance < 2) {
+            this.setScroll(y);
+            ScrollTrigger.update();
+            done();
+            return;
+        }
+
+        // ~0.9 s for a neighbouring part, capped at 2.2 s for the full 40k px page.
+        const duration = GSAP.utils.clamp(0.9, 2.2, 0.7 + distance / 22000);
+        this.proxy.y = from;
+        this.tween = GSAP.to(this.proxy, {
+            y,
+            duration,
+            ease: "power3.inOut",
+            onUpdate: () => this.setScroll(this.proxy.y),
+            onComplete: done,
+        });
+    }
+
+    focusTarget(key) {
+        let el;
+        if (key === "home") el = document.querySelector(".hero-main-title");
+        else if (WORK_PARTS.includes(key)) el = document.getElementById(key);
+        else el = document.querySelector(`#${key} .section-title`);
+        if (el) el.focus({ preventScroll: true });
+    }
+
+    tick() {
+        const y = this.scrollY();
+        if (Math.abs(y - this.last.y) < 1) return;
+        this.last.y = y;
+        const probe = y + window.innerHeight * 0.5;
+
+        let section = "home";
+        SECTIONS.forEach((key) => {
+            if (key !== "home" && this.positions[key] !== undefined && probe >= this.positions[key]) section = key;
+        });
+
+        let part = null;
+        if (section === "projects") {
+            WORK_PARTS.forEach((key) => {
+                if (this.positions[key] !== undefined && probe >= this.positions[key]) part = key;
+            });
+            part = part || WORK_PARTS[0];
+        }
+
+        if (section !== this.last.section) {
+            SECTIONS.forEach((key) => {
+                const a = this.links.get(key);
+                if (key === section) a.setAttribute("aria-current", "true");
+                else a.removeAttribute("aria-current");
+            });
+            this.nav.dataset.section = section;
+            this.last.section = section;
+        }
+        if (part !== this.last.part) {
+            WORK_PARTS.forEach((key) => {
+                const a = this.links.get(key);
+                if (key === part) a.setAttribute("aria-current", "true");
+                else a.removeAttribute("aria-current");
+            });
+            this.last.part = part;
+        }
+    }
+}
