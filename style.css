@@ -1006,6 +1006,38 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
   .jump-sublink::before { width: 8px; }
 }
 
+/* Curtain for long jumps (Navigation.curtain): covers the page and the room, never
+   the rail, and names where it is going. */
+.jump-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999990; /* under the toggle (9999999) and the rail (9999998) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  visibility: hidden;
+  clip-path: inset(100% 0% 0% 0%);
+  pointer-events: none;
+}
+.jump-veil-num {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.jump-veil-label {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-size: var(--step-5);
+  font-weight: 800;
+  line-height: 1;
+}
+
 /* Inline index at the top of the long Work panel. */
 .work-index {
   display: grid;

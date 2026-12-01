@@ -34,7 +34,20 @@ export default class Navigation {
         ScrollTrigger.addEventListener("refresh", this.measure);
         this.measure();
         GSAP.ticker.add(this.tick);
+        this.setVeil();
         this.show();
+    }
+
+    // Long jumps go through a curtain instead of racing the page (and the 3D room,
+    // which trails the scroll by ~1 s) past everything in between.
+    setVeil() {
+        this.veil = document.createElement("div");
+        this.veil.className = "jump-veil";
+        this.veil.setAttribute("aria-hidden", "true");
+        this.veil.innerHTML = `<span class="jump-veil-num"></span><span class="jump-veil-label"></span>`;
+        // Inside .page, next to the rail, so the rail (and the theme toggle) stay above it.
+        this.nav.before(this.veil);
+        [this.veilNum, this.veilLabel] = this.veil.children;
     }
 
     show() {
@@ -68,6 +81,12 @@ export default class Navigation {
     targetFor(key) {
         if (key === "home") return 0;
         const vh = window.innerHeight;
+        // 3D renders live on the wall: land where the camera is fully on the frames
+        // (the end of RenderFrames' "In" range, steps' top 25% above the screen).
+        if (key === "work-renders") {
+            const steps = document.querySelector(".renders");
+            if (steps) return this.docTop(steps) + vh * 0.3;
+        }
         if (WORK_PARTS.includes(key)) {
             const el = document.getElementById(key);
             return el ? this.docTop(el) - vh * 0.14 : null;
@@ -101,7 +120,8 @@ export default class Navigation {
     }
 
     cancel() {
-        if (!this.tween) return;
+        // A curtain is short and must not be left half-drawn over the page.
+        if (!this.tween || this.veiling) return;
         this.tween.kill();
         this.tween = null;
     }
@@ -126,8 +146,13 @@ export default class Navigation {
             return;
         }
 
-        // ~0.9 s for a neighbouring part, capped at 2.2 s for the full 40k px page.
-        const duration = GSAP.utils.clamp(0.9, 2.2, 0.7 + distance / 22000);
+        if (distance > window.innerHeight * 1.2) {
+            this.curtain(key, y, y > from ? 1 : -1, done);
+            return;
+        }
+
+        // Short hops (the next part of Work, say) still glide.
+        const duration = GSAP.utils.clamp(0.7, 1.1, 0.6 + distance / 4000);
         this.proxy.y = from;
         this.tween = GSAP.to(this.proxy, {
             y,
@@ -135,6 +160,54 @@ export default class Navigation {
             ease: "power3.inOut",
             onUpdate: () => this.setScroll(this.proxy.y),
             onComplete: done,
+        });
+    }
+
+    // Close the curtain in the direction of travel, land with everything already in
+    // place, open it the same way. ~1.3 s in all, and nothing races past underneath.
+    curtain(key, y, dir, done) {
+        const link = this.links.get(key);
+        const label = link.querySelector(".jump-label") || link.querySelector(".jump-tip");
+        // Work's parts carry their section's number.
+        const num = link.querySelector(".jump-num") || link.closest(".jump-list > li").querySelector(".jump-num");
+        this.veilNum.textContent = num ? num.textContent : "";
+        this.veilLabel.textContent = label ? label.textContent : "";
+        const accent = (link.getAttribute("style") || "").match(/--accent:\s*([^;]+)/) ||
+            (link.closest(".jump-sub") && link.closest(".jump-sub").getAttribute("style").match(/--accent:\s*([^;]+)/));
+        this.veil.style.setProperty("--accent", accent ? accent[1] : "var(--color-text)");
+
+        const shut = "inset(0% 0% 0% 0%)";
+        const below = "inset(100% 0% 0% 0%)";
+        const above = "inset(0% 0% 100% 0%)";
+        const words = [this.veilNum, this.veilLabel];
+
+        this.veiling = true;
+        this.tween = GSAP.timeline({
+            onComplete: () => {
+                this.veiling = false;
+                done();
+            },
+        })
+            .set(this.veil, { visibility: "visible", clipPath: dir > 0 ? below : above })
+            .set(words, { opacity: 0, y: 14 * dir })
+            .to(this.veil, { clipPath: shut, duration: 0.5, ease: "power3.inOut" })
+            .to(words, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out", stagger: 0.05 }, "-=0.22")
+            .call(() => this.land(y))
+            // Hold for the room to settle and a frame or two to render behind the curtain.
+            .to({}, { duration: 0.2 })
+            .to(words, { opacity: 0, y: -10 * dir, duration: 0.25, ease: "power2.in" })
+            .to(this.veil, { clipPath: dir > 0 ? above : below, duration: 0.6, ease: "power3.inOut" }, "-=0.1")
+            .set(this.veil, { visibility: "hidden" });
+    }
+
+    // Jump straight there and finish every scrubbed animation, so the room is already in
+    // its pose for this spot when the curtain opens instead of catching up after.
+    land(y) {
+        this.setScroll(y);
+        ScrollTrigger.update();
+        ScrollTrigger.getAll().forEach((st) => {
+            const scrub = st.getTween && st.getTween();
+            if (scrub) scrub.progress(1);
         });
     }
 

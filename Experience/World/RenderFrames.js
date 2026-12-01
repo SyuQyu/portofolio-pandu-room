@@ -68,20 +68,21 @@ export default class RenderFrames {
 
     setTriggers() {
         const scrub = reduceMotion ? true : 1;
-        // In: while the steps' top rises from 40% to the top of the screen (the heading
-        // above scrolls away meanwhile). Out: while their bottom rises from the bottom of
-        // the screen to 60% (the next heading comes in over a panel that is back).
+        // In: while the steps' top rises from 25% to 25% above the screen, so the heading
+        // above has scrolled away before the panel thins out. Out: while their bottom rises
+        // from just below the screen to 75%, so the next heading arrives over a panel that
+        // is solid again. Navigation lands "3D renders" jumps at the end of the In range.
         GSAP.to(this.controls.focus, {
             inP: 1,
             ease: "sine.inOut",
             onUpdate: () => this.onFocus(),
-            scrollTrigger: { trigger: ".renders", start: "top 40%", end: "top top", scrub },
+            scrollTrigger: { trigger: ".renders", start: "top 25%", end: "top -25%", scrub },
         });
         GSAP.to(this.controls.focus, {
             outP: 1,
             ease: "sine.inOut",
             onUpdate: () => this.onFocus(),
-            scrollTrigger: { trigger: ".renders", start: "bottom bottom", end: "bottom 60%", scrub },
+            scrollTrigger: { trigger: ".renders", start: "bottom 110%", end: "bottom 75%", scrub },
         });
         // The steps as a whole: entering puts the first render of each kind up, leaving
         // (either way) restores the videos.
