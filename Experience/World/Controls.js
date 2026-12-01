@@ -15,6 +15,10 @@ const DESKTOP_QUERY = "(min-width: 969px)";
 
 const MOVES = [".first-move", ".second-move", ".third-move", ".fourth-move"];
 
+// Room scale at the home pose. The intro (Preloader) tweens to the same value, so the
+// room doesn't jump in size when scrolling unlocks.
+export const HOME_SCALE = { desktop: 1, mobile: 0.6 };
+
 // The 3D composition at each stop: index 0 is the home pose (where the intro leaves the
 // room), 1-4 are the poses at the end of each spacer. Functions are read live, so a resize
 // moves the room without anything having to be re-recorded.
@@ -31,14 +35,14 @@ const MOVES = [".first-move", ".second-move", ".third-move", ".fourth-move"];
 // the pose is recomputed from all four, so it cannot depend on render order or history.
 const POSES = {
     desktop: (sizes) => [
-        { room: [0, 0, 0], scale: 1, cam: [0, 3], rect: [0.8, 0.7] },
+        { room: [0, 0, 0], scale: HOME_SCALE.desktop, cam: [0, 3], rect: [0.8, 0.7] },
         { room: [sizes.width * 0.0027, 0, 0], scale: 1, cam: [0, 3], rect: [0.8, 0.7] },
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [0, 3], rect: [8, 7] },        // desk close-up (Experience)
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [0.8, 11], rect: [8, 7] },     // wall art (Work)
         { room: [2, 0.7, sizes.height * 0.0032], scale: 3, cam: [2.5, -4], rect: [8, 7] },     // mini platform (Contact)
     ],
     mobile: () => [
-        { room: [0, 0, 0], scale: 0.6, cam: [0, 3], rect: [0.5, 0.4] },
+        { room: [0, 0, 0], scale: HOME_SCALE.mobile, cam: [0, 3], rect: [0.5, 0.4] },
         { room: [0, 0, 0], scale: 0.5, cam: [0, 3], rect: [0.5, 0.4] },
         { room: [0, 0.7, 0], scale: 1.9, cam: [-4, 3], rect: [0.5, 0.4] },
         { room: [0, 0.7, 0], scale: 1.9, cam: [1.5, 7], rect: [0.5, 0.4] },

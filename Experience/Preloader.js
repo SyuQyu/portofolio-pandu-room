@@ -2,6 +2,7 @@ import { EventEmitter } from "events";
 import Experience from "./Experience.js"
 import GSAP from 'gsap';
 import convert from "./Utils/convertDivsToSpans.js";
+import { HOME_SCALE } from "./World/Controls.js";
 
 export default class Preloader extends EventEmitter {
     constructor() {
@@ -100,6 +101,13 @@ export default class Preloader extends EventEmitter {
                     x: 0,
                     y: 0,
                     z: 0,
+                    ease: "power1.out",
+                }, "same").to(this.room.scale, {
+                    // Land on the scroll controls' home scale (0.6 on phones) instead of
+                    // snapping to it when they take over.
+                    x: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
+                    y: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
+                    z: HOME_SCALE[this.device === "desktop" ? "desktop" : "mobile"],
                     ease: "power1.out",
                 }, "same").to(this.roomChildren.cube.rotation, {
                     y: 2 * Math.PI + Math.PI / 20

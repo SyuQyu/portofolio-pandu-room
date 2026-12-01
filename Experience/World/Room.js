@@ -114,13 +114,14 @@ export default class Room {
         this.glowMaterials = [];
 
         // Clone before touching: GLB materials can be shared with other meshes.
-        const makeGlow = (mesh, maxIntensity) => {
+        // dayLevel: how much of the night glow stays on in light theme (0 = off by day).
+        const makeGlow = (mesh, maxIntensity, dayLevel = 0) => {
             const material = mesh.material.clone();
             material.emissive = warm.clone();
             material.emissiveMap = null;
             material.emissiveIntensity = 0;
             mesh.material = material;
-            this.glowMaterials.push({ material, maxIntensity });
+            this.glowMaterials.push({ material, maxIntensity, dayLevel });
             return material;
         };
 
@@ -146,8 +147,10 @@ export default class Room {
             this.bedBody.traverse((node) => {
                 if (!node.isMesh || !node.material) return;
                 const name = node.material.name;
-                if (name === "Bulb_LP.001_BAKED") makeGlow(node, 4);
-                if (name === "Lamp_Inside_L.001_BAKED") makeGlow(node, 1.5);
+                // The desk lamp stays on by day too (dimmer): switched off it read as a
+                // dead black shape next to the window.
+                if (name === "Bulb_LP.001_BAKED") makeGlow(node, 4, 0.75);
+                if (name === "Lamp_Inside_L.001_BAKED") makeGlow(node, 1.5, 0.6);
             });
             this.deskLight = new THREE.PointLight(warm, 0, 0, 2);
             this.deskLight.position.set(0, -0.03, 0); // just under the bulb
@@ -169,7 +172,7 @@ export default class Room {
         // The desk lamp is the room's main night practical: it reaches the bed,
         // the headboard wall and the paintings.
         this.lanternLightBase = { intensity: 0.16, distance: 1.8 };
-        this.deskLightBase = { intensity: 0.34, distance: 3.4 };
+        this.deskLightBase = { intensity: 0.34, distance: 3.4, dayLevel: 0.55 };
         this.screenLightBase = { intensity: 0.22, distance: 2.6 };
 
         const theme = this.experience.theme;
@@ -280,8 +283,9 @@ export default class Room {
     updateLamps() {
         if (!this.lampGlow) return;
         const glow = this.lampGlow.value;
-        this.glowMaterials.forEach(({ material, maxIntensity }) => {
-            material.emissiveIntensity = maxIntensity * glow;
+        const level = (dayLevel = 0) => dayLevel + (1 - dayLevel) * glow;
+        this.glowMaterials.forEach(({ material, maxIntensity, dayLevel }) => {
+            material.emissiveIntensity = maxIntensity * level(dayLevel);
         });
         if (this.lanternGlass) {
             const base = this.lanternGlass.userData.baseOpacity;
@@ -305,7 +309,7 @@ export default class Room {
             if (!light) return;
             const reveal = GSAP.utils.clamp(0, 1, owner.scale.x);
             const s = roomScale * Math.min(owner.scale.x, 1);
-            light.intensity = base.intensity * glow * reveal * s * s;
+            light.intensity = base.intensity * level(base.dayLevel) * reveal * s * s;
             light.distance = base.distance * Math.max(s, 0.001);
         };
         apply(this.lanternLight, this.lantern, this.lanternLightBase);
@@ -313,7 +317,7 @@ export default class Room {
         apply(this.screenLight, this.pc, this.screenLightBase);
 
         // A candle-slow breath in the lantern (two detuned sines, +-6%).
-        if (this.lanternLight && glow > 0 && !this.reduceMotion) {
+        if (this.lanternLight && this.lanternLight.intensity > 0 && !this.reduceMotion) {
             const t = performance.now() * 0.001;
             this.lanternLight.intensity *= 1 + 0.04 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.1 + 1.7);
         }

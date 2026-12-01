@@ -484,6 +484,47 @@ body {
 
 
 
+/* Desktop hero: the room is drawn with an orthographic camera whose frustum is fixed in
+   height, so it is always centred and about 1vh wide per 1vh tall. Pin the text to the
+   room's sides in vh instead of a centred 1100px box, which pushed the subheading onto the
+   wardrobe on wide screens. */
+@media (min-width: 969px) {
+  .hero-wrapper {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  /* Bottom left, past the nav rail, under the floor's front edge. */
+  .hero-main {
+    left: 108px;
+    bottom: 48px;
+  }
+
+  .hero-main-title {
+    font-size: clamp(36px, min(4vw, 6vh), 58px);
+  }
+
+  /* Right of the room's back wall (which ends ~0.42vh right of centre). */
+  .hero-second {
+    top: 30vh;
+    left: calc(50% + 47vh);
+    right: auto;
+  }
+
+  .hero-second-subheading {
+    font-size: clamp(16px, calc((50vw - 47vh - 40px) / 10), 31px);
+  }
+}
+
+/* Squarer desktop windows leave no room beside the room for the subheading; it repeats
+   the title anyway, so it steps aside rather than sit on the wardrobe. */
+@media (min-width: 969px) and (max-aspect-ratio: 3/2) {
+  .hero-second {
+    display: none;
+  }
+}
+
 /* Other Color Overrides ----------------------------------------------------------------------*/
 .pink-text {
   color: var(--color-pink)
