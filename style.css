@@ -755,6 +755,26 @@ a { color: inherit; }
 .render-now-count { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .render-now-title { font-family: var(--font-display); font-stretch: 125%; font-size: var(--step-2); font-weight: 700; line-height: 1.1; }
 .render-now-kind { font-size: 14px; opacity: 0.75; }
+.render-now-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* A slow nudge downward, eased in and out (no bounce), paused for reduced motion. */
+.render-now-hint svg { flex: none; animation: render-nudge 1.6s ease-in-out infinite; }
+.render-now:not(.is-visible) .render-now-hint svg { animation-play-state: paused; }
+@keyframes render-nudge {
+  0%, 100% { translate: 0 -2px; }
+  50% { translate: 0 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .render-now-hint svg { animation: none; }
+}
 @media (max-width: 968px) {
   .render-now { left: 40px; right: 16px; bottom: 24px; padding: 10px 14px; }
 }

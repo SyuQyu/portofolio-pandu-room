@@ -39,9 +39,11 @@ export default class RenderFrames {
         this.caption = document.createElement("div");
         this.caption.className = "render-now";
         this.caption.setAttribute("aria-hidden", "true"); // the figcaptions carry the text
-        this.caption.innerHTML = `<span class="render-now-count"></span><span class="render-now-title"></span><span class="render-now-kind"></span>`;
+        this.caption.innerHTML = `<span class="render-now-count"></span><span class="render-now-title"></span><span class="render-now-kind"></span>`
+            + `<span class="render-now-hint"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v13m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></span>`;
         document.body.appendChild(this.caption);
         this.captionParts = [...this.caption.children];
+        this.hintText = this.caption.querySelector(".render-now-hint > span");
     }
 
     // 0 = normal page, 1 = panel see-through and the camera on the frame.
@@ -134,6 +136,9 @@ export default class RenderFrames {
         count.textContent = `${String(figure.dataset.index).padStart(2, "0")} / ${String(this.figures.length).padStart(2, "0")}`;
         title.textContent = figure.dataset.title;
         kind.textContent = figure.dataset.kind;
+        // The page looks finished while the camera is on the wall; say what scrolling does.
+        const last = Number(figure.dataset.index) === this.figures.length;
+        this.hintText.textContent = last ? "Keep scrolling for GitHub projects" : "Keep scrolling for the next render";
     }
 
     show(figure, focus = true) {

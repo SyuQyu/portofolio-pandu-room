@@ -238,9 +238,14 @@ export default class Controls {
         const cy = (minY + maxY) / 2;
         // Fill ~72% of the height, or ~62% of the width (76% on a portrait phone, where
         // width is the limit; more would run under the nav rail), whichever comes first.
-        const widthFill = this.sizes.width < this.sizes.height ? 0.76 : 0.62;
-        const zoom = Math.min((0.72 * 2) / (maxY - minY), (widthFill * 2) / (maxX - minX));
-        const pan = new THREE.Vector3(cx * (cam.right - cam.left) / 2, cy * (cam.top - cam.bottom) / 2, 0)
+        const portrait = this.sizes.width < this.sizes.height;
+        const widthFill = portrait ? 0.76 : 0.62;
+        const heightFill = portrait ? 0.64 : 0.72;
+        const zoom = Math.min((heightFill * 2) / (maxY - minY), (widthFill * 2) / (maxX - minX));
+        // On a phone the caption takes the bottom of the screen: hold the frame a little
+        // above the middle (target in NDC after zooming, so divide by the zoom).
+        const lift = portrait ? 0.14 : 0;
+        const pan = new THREE.Vector3(cx * (cam.right - cam.left) / 2, (cy - lift / zoom) * (cam.top - cam.bottom) / 2, 0)
             .applyQuaternion(cam.quaternion);
         return { pan, zoom };
     }
