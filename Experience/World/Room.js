@@ -213,10 +213,9 @@ export default class Room {
         });
     }
 
-    // Clock: the GLB face has one fixed hand. Add hour and minute hands that
-    // show the visitor's local time; they step once a minute (no sweep), so
-    // there is nothing to switch off for reduced motion. At night they glow
-    // faintly, like luminous paint.
+    // Clock: a working wall clock on WIB. The GLB only has a face with two fixed
+    // hands; this adds a dial plate over them, twelve hour marks, and hour, minute and
+    // second hands that tick once a second. At night the marks and hands glow faintly.
     setClock() {
         const clock = this.roomChildren["clock"];
         if (!clock) return;
@@ -243,40 +242,92 @@ export default class Room {
             if (offset.lengthSq() > 1e-6) normal.copy(offset.normalize());
         }
 
+        // Local frame: -x is the face normal (out of the clock), +y is 12 o'clock,
+        // +z is 3 o'clock. The pivot sits 0.04 in front of the disc centre.
         const pivot = new THREE.Group();
         pivot.position.copy(discCentre).addScaledVector(normal, 0.04);
         pivot.quaternion.setFromUnitVectors(new THREE.Vector3(-1, 0, 0), normal);
         clock.add(pivot);
 
+        // A fresh dial plate. The GLB face carries two fixed, face-coloured hands
+        // (they stand 0.014-0.026 off a recessed face, inside a rim at 0.035): the
+        // plate at 0.028 covers them, inside the rim.
+        const plateMaterial = disc ? disc.m.material.clone() : new THREE.MeshStandardMaterial({ color: "#273b78" });
+        const plateGeometry = new THREE.CircleGeometry(0.305, 48);
+        plateGeometry.rotateY(-Math.PI / 2); // face -x, out of the clock
+        const plate = new THREE.Mesh(plateGeometry, plateMaterial);
+        plate.position.x = 0.012; // 0.028 off the disc centre
+        plate.receiveShadow = true;
+        pivot.add(plate);
+
+        // Hands and hour marks in a warm cream that reads against the blue face (and
+        // glows faintly at night, like luminous paint); the second hand in the
+        // site's pink.
         this.clockMaterial = new THREE.MeshStandardMaterial({
-            color: "#273b78",
+            color: "#efe4cc",
             emissive: new THREE.Color("#f6e7c4"),
             emissiveIntensity: 0,
-            roughness: 0.6,
+            roughness: 0.5,
         });
-        const hand = (length, width) => {
-            const geometry = new THREE.BoxGeometry(0.012, length, width);
-            geometry.translate(0, length / 2 - 0.03, 0);
-            const mesh = new THREE.Mesh(geometry, this.clockMaterial);
+        this.secondMaterial = new THREE.MeshStandardMaterial({
+            color: "#e07a86",
+            emissive: new THREE.Color("#e07a86"),
+            emissiveIntensity: 0,
+            roughness: 0.5,
+        });
+
+        // Twelve marks, the quarters longer and wider.
+        for (let i = 0; i < 12; i++) {
+            const major = i % 3 === 0;
+            const length = major ? 0.06 : 0.035;
+            const mark = new THREE.Mesh(new THREE.BoxGeometry(0.004, length, major ? 0.02 : 0.012), this.clockMaterial);
+            const a = (i / 12) * Math.PI * 2;
+            const r = 0.27 - length / 2;
+            mark.position.set(0.008, Math.cos(a) * r, Math.sin(a) * r);
+            mark.rotation.x = a;
+            pivot.add(mark);
+        }
+
+        // Hands: a short tail past the centre, each a little further out than the
+        // last so they never z-fight.
+        const hand = (length, width, depth, x, material, tail = 0.03) => {
+            const geometry = new THREE.BoxGeometry(depth, length + tail, width);
+            geometry.translate(0, (length - tail) / 2, 0);
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.x = x;
+            mesh.castShadow = true;
             pivot.add(mesh);
             return mesh;
         };
-        // Local frame: -x is the face normal, +y is 12 o'clock, +z is 3 o'clock.
-        this.hourHand = hand(0.17, 0.034);
-        this.minuteHand = hand(0.26, 0.022);
-        this.clockMinute = -1;
+        this.hourHand = hand(0.15, 0.03, 0.008, 0.002, this.clockMaterial);
+        this.minuteHand = hand(0.235, 0.02, 0.008, -0.006, this.clockMaterial);
+        this.secondHand = hand(0.25, 0.008, 0.006, -0.013, this.secondMaterial, 0.06);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.01, 24), this.secondMaterial);
+        cap.rotation.z = Math.PI / 2; // axis along x
+        cap.position.x = -0.019;
+        pivot.add(cap);
+        // The GLB's own centre pin sits off our centre and shows behind the cap.
+        if (pin) pin.m.visible = false;
+        this.clockSecond = -1;
     }
 
+    // The clock keeps Western Indonesia Time (WIB, UTC+7, no daylight saving),
+    // whatever the visitor's own time zone: it is the time where the site's owner is.
     updateClock() {
         if (!this.hourHand) return;
-        const now = new Date();
-        const minute = now.getHours() * 60 + now.getMinutes();
-        if (minute === this.clockMinute) return;
-        this.clockMinute = minute;
+        const wib = new Date(Date.now() + 7 * 3600 * 1000);
+        const h = wib.getUTCHours();
+        const m = wib.getUTCMinutes();
+        const s = wib.getUTCSeconds();
+        const second = (h * 60 + m) * 60 + s;
+        // Ticks once a second (one render a second at most).
+        if (second === this.clockSecond) return;
+        this.clockSecond = second;
         // Rotation about +x turns +y (12 o'clock) toward +z (3 o'clock).
-        const h = (minute / 60) % 12;
-        this.hourHand.rotation.x = (h / 12) * Math.PI * 2;
-        this.minuteHand.rotation.x = (now.getMinutes() / 60) * Math.PI * 2;
+        const turn = Math.PI * 2;
+        this.hourHand.rotation.x = (((h % 12) + m / 60) / 12) * turn;
+        this.minuteHand.rotation.x = ((m + s / 60) / 60) * turn;
+        this.secondHand.rotation.x = (s / 60) * turn;
     }
 
     switchTheme(theme) {
@@ -300,6 +351,7 @@ export default class Room {
         }
         if (this.clockMaterial) {
             this.clockMaterial.emissiveIntensity = 0.55 * glow;
+            this.secondMaterial.emissiveIntensity = 0.4 * glow;
         }
         if (this.windowGlass) {
             const { day, night } = this.windowSky;
