@@ -1044,7 +1044,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
   position: fixed;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 9999996;
+  z-index: 9999980; /* under the jump curtain (9999990), which covers it during a jump */
   display: grid;
   place-items: center;
   width: 112px;
