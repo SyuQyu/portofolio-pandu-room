@@ -9,7 +9,12 @@ import Experience from "../Experience.js";
 // copied into the corner (one drawImage of a small rectangle). What is shown follows
 // the story: the whole room for About, the desk for Experience, the wall art for Work
 // and the little garden for Contact, sliding between them as the camera moves.
+//
+// Tapping it folds it into a small round button (and tapping that brings it back); the
+// choice is remembered on this device. Folded, nothing is copied.
 const SIZE = 112; // css px
+const STORE = "mini-view-folded";
+const HOUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v8.5h11V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QUERY = "(max-width: 968px)";
 
 export default class MiniView {
@@ -24,16 +29,34 @@ export default class MiniView {
         this.v = new THREE.Vector3();
         this.visible = false;
 
-        this.el = document.createElement("div");
+        this.el = document.createElement("button");
+        this.el.type = "button";
         this.el.className = "mini-view";
-        this.el.setAttribute("aria-hidden", "true");
+        this.el.innerHTML = `<span class="mini-view-icon">${HOUSE}</span>`;
         this.canvas = document.createElement("canvas");
-        this.el.appendChild(this.canvas);
+        this.canvas.setAttribute("aria-hidden", "true");
+        this.el.prepend(this.canvas);
         document.querySelector(".page").appendChild(this.el);
+        this.folded = false;
+        try { this.folded = localStorage.getItem(STORE) === "1"; } catch (e) { /* storage blocked */ }
+        this.setFolded(this.folded, false);
+        this.el.addEventListener("click", () => this.setFolded(!this.folded, true));
         this.ctx = this.canvas.getContext("2d");
         this.sections = [...document.querySelectorAll(".section")];
         this.resize();
         window.addEventListener("resize", () => this.resize());
+    }
+
+    setFolded(folded, remember) {
+        this.folded = folded;
+        this.el.classList.toggle("is-folded", folded);
+        this.el.setAttribute("aria-label", folded ? "Show the room preview" : "Hide the room preview");
+        this.el.setAttribute("aria-pressed", String(!folded));
+        if (remember) {
+            try { localStorage.setItem(STORE, folded ? "1" : "0"); } catch (e) { /* storage blocked */ }
+        }
+        // Unfolding: paint it straight away rather than on the next change in the scene.
+        if (!folded) this.experience.requestRender();
     }
 
     resize() {
@@ -61,6 +84,8 @@ export default class MiniView {
         if (show === this.visible) return;
         this.visible = show;
         this.el.classList.toggle("is-visible", show);
+        // Hidden: out of the tab order too.
+        this.el.tabIndex = show ? 0 : -1;
         // Fill it straight away instead of waiting for the next change in the scene.
         if (show) this.experience.requestRender();
     }
@@ -112,7 +137,7 @@ export default class MiniView {
 
     // After a rendered frame: copy the crop into the corner window.
     draw() {
-        if (!this.visible) return;
+        if (!this.visible || this.folded) return;
         const { cx, cy, size } = this.crop();
         const scale = this.source.width / this.source.clientWidth;
         const s = Math.min(size, this.source.clientWidth, this.source.clientHeight);

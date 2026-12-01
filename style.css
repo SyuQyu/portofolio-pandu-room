@@ -1038,27 +1038,56 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
   line-height: 1;
 }
 
-/* Phones: a corner window onto the room while a panel covers it (MiniView.js). */
+/* Phones: a corner window onto the room while a panel covers it (MiniView.js).
+   Tap to fold it into a round button; tap the button to bring it back. */
 .mini-view {
   position: fixed;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 9999996;
+  display: grid;
+  place-items: center;
   width: 112px;
   height: 112px;
+  padding: 0;
   overflow: hidden;
+  color: var(--color-text);
   border: 1px solid var(--color-line);
   border-radius: 18px;
   background-color: var(--color-background);
   box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--color-text) 45%, transparent);
+  cursor: pointer;
   pointer-events: none;
   opacity: 0;
   scale: 0.92;
   transform-origin: 100% 100%;
-  transition: opacity var(--t-state) var(--ease-out), scale var(--t-state) var(--ease-out), background-color 0.5s, border-color 0.5s;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--t-state) var(--ease-out),
+    scale var(--t-state) var(--ease-out),
+    width var(--t-state) var(--ease-out),
+    height var(--t-state) var(--ease-out),
+    border-radius var(--t-state) var(--ease-out),
+    background-color 0.5s, border-color 0.5s, color 0.5s;
 }
-.mini-view.is-visible { opacity: 1; scale: 1; }
-.mini-view canvas { display: block; width: 100%; height: 100%; }
+.mini-view.is-visible { opacity: 1; scale: 1; pointer-events: auto; }
+.mini-view:active { scale: 0.96; }
+.mini-view:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
+.mini-view canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--t-quick) var(--ease-out);
+}
+.mini-view-icon { display: grid; opacity: 0; transition: opacity var(--t-quick) var(--ease-out); }
+.mini-view.is-folded { width: 44px; height: 44px; border-radius: 22px; }
+.mini-view.is-folded canvas { opacity: 0; }
+.mini-view.is-folded .mini-view-icon { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .mini-view, .mini-view canvas, .mini-view-icon { transition: none; }
+}
 @media (min-width: 969px) {
   .mini-view { display: none; }
 }
