@@ -256,6 +256,8 @@ export default class Preloader extends EventEmitter {
         await this.secondIntro();
         this.scaleFlag = false;
         this.enableControls();
+        this.introDone = true;
+        this.emit("introdone");
     }
 
     enableControls() {

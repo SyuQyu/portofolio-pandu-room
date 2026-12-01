@@ -17,4 +17,5 @@ npm run build    # static output in dist/
 - `data/render.js` - turns the data into the four panels (About, Experience, My Work, Contact).
 - `Experience/` - the Three.js scene: room model, camera moves per section, preloader intro, light/dark theme.
 - `public/models/room.glb` - room model. `public/textures/*.mp4` - videos on the PC screens and paintings (re-encoded to 640px, ~5 MB total).
+- `public/models/cat.glb` - the cat that wanders the room (`Experience/World/Cat.js`). Source: "Starlit Mooncat", generated with Meshy AI by the site owner (FBX, 2.7 M triangles). Reduced in Blender to 5 k triangles, base colour 1024 px and normal 512 px WebP, metallic/roughness maps dropped, Draco-compressed (394 KB).
 - `public/image/` - screenshots, Roblox covers, company logos, 3D renders (webp, 1600px).

@@ -2,6 +2,7 @@ import Experience from "../Experience.js"
 import * as THREE from "three"
 
 import Room from "./Room.js"
+import Cat from "./Cat.js"
 import Floor from "./Floor.js"
 import Controls from "./Controls.js"
 import Environment from "./Environment.js"
@@ -24,6 +25,8 @@ export default class World extends EventEmitter{
             this.room = new Room();
             // Every standard material shares the environment's reflection level.
             this.environment.collectMaterials(this.scene);
+            // Loads on its own after the room, so it does not hold up the preloader.
+            this.cat = new Cat();
             // this.controls = new Controls();
             this.emit("worldready");
         });
@@ -51,6 +54,9 @@ export default class World extends EventEmitter{
         // NOTE FOR ANIMATION SETUP
         if(this.room) {
             this.room.update();
+        }
+        if (this.cat) {
+            this.cat.update();
         }
         if(this.floor) {
             this.floor.update();
