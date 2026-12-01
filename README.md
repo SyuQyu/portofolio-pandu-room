@@ -1,0 +1,20 @@
+# Pandu Utomo · Portfolio (3D room)
+
+Scroll-driven 3D room portfolio built with Three.js, GSAP ScrollTrigger and ASScroll on Vite.
+The look and the room scene come from `portofolio-3d-website`; the content comes from
+`portofolio-pandu-2023` and the CV.
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static output in dist/
+```
+
+## Where things live
+
+- `data/portfolio.js` - all copy: profile, experience, education, skills, selected work, Roblox worlds, 3D renders, contact.
+- `data/projects.json` - GitHub project catalogue (curated list from the old site).
+- `data/render.js` - turns the data into the four panels (About, Experience, My Work, Contact).
+- `Experience/` - the Three.js scene: room model, camera moves per section, preloader intro, light/dark theme.
+- `public/models/room.glb` - room model. `public/textures/*.mp4` - videos on the PC screens and paintings (re-encoded to 640px, ~5 MB total).
+- `public/image/` - screenshots, Roblox covers, company logos, 3D renders (webp, 1600px).

@@ -1,0 +1,314 @@
+[
+  {
+    "name": "Discord Bot",
+    "language": "JavaScript",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/discord-bot"
+      }
+    ]
+  },
+  {
+    "name": "Invitation Digital",
+    "language": "TypeScript",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/invitation-digital"
+      }
+    ]
+  },
+  {
+    "name": "Mass Sender",
+    "language": "HTML",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/MassSender"
+      }
+    ]
+  },
+  {
+    "name": "Porto Web",
+    "language": "TypeScript",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://porto-web-phi.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/porto-web"
+      }
+    ]
+  },
+  {
+    "name": "Portofolio Pandu 2023",
+    "language": "TypeScript",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://portofolio-pandu-2023.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/portofolio-pandu-2023"
+      }
+    ]
+  },
+  {
+    "name": "Template Web",
+    "language": "TypeScript",
+    "year": "2026",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/template-web"
+      }
+    ]
+  },
+  {
+    "name": "APP FE Freelance",
+    "language": "TypeScript",
+    "year": "2025",
+    "summary": "",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://app-fe-freelance.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/app-fe-freelance"
+      }
+    ]
+  },
+  {
+    "name": "Backend AI",
+    "language": "Python",
+    "year": "2025",
+    "summary": "API that paraphrases Indonesian text with a HuggingFace T5 model.",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://backend-ai-eight.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/Backend-AI"
+      }
+    ]
+  },
+  {
+    "name": "Backend Skripsi",
+    "language": "",
+    "year": "2025",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/backend-skripsi"
+      }
+    ]
+  },
+  {
+    "name": "Web Mama",
+    "language": "TypeScript",
+    "year": "2025",
+    "summary": "An e commerce web application developed with Next.JS and TypeScript.",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://erni-products.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/web-mama"
+      }
+    ]
+  },
+  {
+    "name": "Workfrom FE",
+    "language": "TypeScript",
+    "year": "2025",
+    "summary": "",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://workfrom-fe.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/workfrom-fe"
+      }
+    ]
+  },
+  {
+    "name": "Bot Character AI",
+    "language": "JavaScript",
+    "year": "2024",
+    "summary": "This Discord bot allows users to interact with various AI characters using text commands.",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/bot-character-ai"
+      }
+    ]
+  },
+  {
+    "name": "E-Canteen",
+    "language": "TypeScript",
+    "year": "2024",
+    "summary": "A full-stack e-canteen ordering system with a TypeScript front-end and a dedicated back-end service.",
+    "links": [
+      {
+        "label": "Front-end",
+        "href": "https://github.com/SyuQyu/frontend-e-canteen"
+      },
+      {
+        "label": "Back-end",
+        "href": "https://github.com/SyuQyu/backend-e-canteen"
+      }
+    ]
+  },
+  {
+    "name": "Linnaapp",
+    "language": "TypeScript",
+    "year": "2024",
+    "summary": "A full-stack TypeScript application with a front-end client and its own back-end API.",
+    "links": [
+      {
+        "label": "Front-end",
+        "href": "https://github.com/SyuQyu/linnaapp"
+      },
+      {
+        "label": "Back-end",
+        "href": "https://github.com/SyuQyu/linnaappbackend"
+      }
+    ]
+  },
+  {
+    "name": "GOREST Fetch API",
+    "language": "TypeScript",
+    "year": "2023",
+    "summary": "",
+    "links": [
+      {
+        "label": "Live",
+        "href": "https://gorest-fetch-api.vercel.app"
+      },
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/gorest-fetch-api"
+      }
+    ]
+  },
+  {
+    "name": "Madina Inventory APP",
+    "language": "TypeScript",
+    "year": "2023",
+    "summary": "Inventory management for Madina Baja.",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/MadinaInventoryApp"
+      }
+    ]
+  },
+  {
+    "name": "Netherbound",
+    "language": "ShaderLab",
+    "year": "2023",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/netherbound"
+      }
+    ]
+  },
+  {
+    "name": "Chat APP",
+    "language": "HTML",
+    "year": "2022",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/ChatApp"
+      }
+    ]
+  },
+  {
+    "name": "Image Generator Web",
+    "language": "Vue",
+    "year": "2022",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/image-generator-web"
+      }
+    ]
+  },
+  {
+    "name": "Portofolio 3d Website",
+    "language": "JavaScript",
+    "year": "2022",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/portofolio-3d-website"
+      }
+    ]
+  },
+  {
+    "name": "Simple Web",
+    "language": "JavaScript",
+    "year": "2022",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/Simple-Web"
+      }
+    ]
+  },
+  {
+    "name": "Twitter Clone",
+    "language": "Vue",
+    "year": "2022",
+    "summary": "First Project Using Nuxtjs",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/twitter-clone"
+      }
+    ]
+  },
+  {
+    "name": "We Care",
+    "language": "JavaScript",
+    "year": "2022",
+    "summary": "",
+    "links": [
+      {
+        "label": "Source",
+        "href": "https://github.com/SyuQyu/WeCare"
+      }
+    ]
+  }
+]
