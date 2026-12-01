@@ -236,9 +236,9 @@ export default class Controls {
         }
         const cx = (minX + maxX) / 2;
         const cy = (minY + maxY) / 2;
-        // Fill ~72% of the height, or ~62% of the width (88% on a portrait phone, where
-        // width is the limit), whichever is reached first.
-        const widthFill = this.sizes.width < this.sizes.height ? 0.88 : 0.62;
+        // Fill ~72% of the height, or ~62% of the width (76% on a portrait phone, where
+        // width is the limit; more would run under the nav rail), whichever comes first.
+        const widthFill = this.sizes.width < this.sizes.height ? 0.76 : 0.62;
         const zoom = Math.min((0.72 * 2) / (maxY - minY), (widthFill * 2) / (maxX - minX));
         const pan = new THREE.Vector3(cx * (cam.right - cam.left) / 2, cy * (cam.top - cam.bottom) / 2, 0)
             .applyQuaternion(cam.quaternion);
