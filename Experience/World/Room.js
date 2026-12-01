@@ -1,6 +1,7 @@
 import Experience from "../Experience.js"
 import * as THREE from "three"
 import GSAP from 'gsap';
+import { frameSlot } from "../Utils/RenderScheduler.js";
 import { RectAreaLightHelper } from 'three/examples/jsm/helpers/RectAreaLightHelper.js';
 export default class Room {
     constructor() {
@@ -322,10 +323,17 @@ export default class Room {
         apply(this.deskLight, this.bedBody, this.deskLightBase);
         apply(this.screenLight, this.pc, this.screenLightBase);
 
-        // A candle-slow breath in the lantern (two detuned sines, +-6%).
+        // A candle-slow breath in the lantern (two detuned sines, +-6%). It steps on the
+        // scheduler's 30 Hz clock: changing every frame made every frame a render at night.
         if (this.lanternLight && this.lanternLight.intensity > 0 && !this.reduceMotion) {
-            const t = performance.now() * 0.001;
-            this.lanternLight.intensity *= 1 + 0.04 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.1 + 1.7);
+            const now = this.experience.frameTime || performance.now();
+            const slot = frameSlot(now);
+            if (slot !== this.flickerSlot) {
+                this.flickerSlot = slot;
+                const t = now * 0.001;
+                this.flicker = 1 + 0.04 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.1 + 1.7);
+            }
+            this.lanternLight.intensity *= this.flicker;
         }
     }
 

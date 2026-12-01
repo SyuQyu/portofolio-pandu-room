@@ -13,6 +13,7 @@ import Preloader from "./Preloader.js"
 
 import World from "./World/World.js"
 import Controls from "./World/Controls.js"
+import MiniView from "./World/MiniView.js"
 
 export default class Experience {
     static instance
@@ -44,6 +45,8 @@ export default class Experience {
 
         this.preloader.on("enablecontrols", () => {
             this.controls = new Controls();
+            // Phones: a corner window onto the room while the panels cover it.
+            this.miniView = new MiniView(this.controls);
         })
         this.time.on("update", () => {
             this.update();
@@ -78,10 +81,14 @@ export default class Experience {
         // NOTE FOR ANIMATION SETUP
         this.world.update();
 
+        if (this.miniView) this.miniView.tick();
+
         // Render on demand: skip frames where nothing on screen changed.
         if (!this.scheduler || this.scheduler.shouldRender()) {
             this.renderer.update();
             if (this.scheduler) this.scheduler.afterRender();
+            // Copy right after rendering, while the frame is still in the buffer.
+            if (this.miniView) this.miniView.draw();
         }
     }
 }
