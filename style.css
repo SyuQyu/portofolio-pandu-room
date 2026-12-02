@@ -1412,33 +1412,46 @@ body.laser-on { cursor: none; }
   .sound-eq i, .speech-notes span { animation: none; opacity: 1; }
 }
 
-/* Skip intro (Preloader.js): bottom centre of the welcome screen, gone once the room
-   builds. Hidden by GSAP (autoAlpha) until the welcome line comes in. */
+/* Skip intro (Preloader.js): a quiet link in the bottom-right corner, where video
+   players put theirs, so the scroll arrow in the middle stays the main cue. Hidden by
+   GSAP (autoAlpha) until the welcome line comes in, gone once the room builds. */
 .skip-intro {
   position: fixed;
-  left: 50%;
-  bottom: 32px;
+  right: 48px;
+  bottom: 40px;
   z-index: 9999999;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 16px 10px 18px;
+  gap: 4px;
+  padding: 8px 4px 8px 12px;
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--color-text);
-  background-color: color-mix(in srgb, var(--color-background) 88%, transparent);
-  border: 1px solid var(--color-line);
+  background: transparent;
+  border: 0;
   border-radius: 999px;
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
-  translate: -50% 0;
-  transition: background-color 0.2s var(--ease-out);
 }
-.skip-intro:hover { background-color: var(--color-background); }
-.skip-intro:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
+.skip-intro span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.skip-intro svg { transition: translate var(--t-state) var(--ease-out); }
+.skip-intro:hover span { text-decoration-thickness: 2px; }
+.skip-intro:hover svg, .skip-intro:focus-visible svg { translate: 3px 0; }
+.skip-intro:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
 .skip-intro[hidden] { display: none; }
+@media (max-width: 968px) {
+  .skip-intro { right: 16px; bottom: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-intro svg { transition: none; }
+}
 
 /* Case studies (data/cases.js): a dialog over the page. */
 .case-open {
