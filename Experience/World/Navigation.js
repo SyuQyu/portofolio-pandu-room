@@ -2,14 +2,14 @@ import GSAP from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger.js";
 
 // Jump navigation: the section rail, the Work part ticks and the inline Work index.
-// Every jump is driven through ASScroll so ScrollTrigger (and the 3D timelines) see one
-// continuous scroll, never a teleport.
+// Every jump goes through the page's scroll (Lenis), so ScrollTrigger and the 3D
+// timelines see one continuous scroll, never a teleport.
 const SECTIONS = ["home", "about", "experience", "projects", "contact"];
 const WORK_PARTS = ["work-selected", "work-roblox", "work-renders", "work-github"];
 
 export default class Navigation {
-    constructor(asscroll) {
-        this.asscroll = asscroll;
+    constructor(scroll) {
+        this.scroll = scroll;
         this.reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
         this.nav = document.querySelector(".jump-nav");
         this.links = new Map();
@@ -25,26 +25,6 @@ export default class Navigation {
 
         document.addEventListener("click", this.onClick);
 
-        // Tabbing onto something fixed on screen (the rail, the theme toggle, the
-        // buttons over the cat and the owner) must not move the page. ASScroll unfixes
-        // its container for a frame on Tab so the browser can scroll focused content
-        // into view, and for these fixed elements the browser scrolled the page away.
-        // Put the scroll back where it was when Tab was pressed.
-        const FIXED = ".jump-nav, .toggle-bar, .poke-target";
-        window.addEventListener("keydown", (e) => {
-            if (e.key === "Tab") this.tabFrom = this.asscroll.targetPos;
-        }, { capture: true });
-        document.addEventListener("focusin", (e) => {
-            const from = this.tabFrom;
-            this.tabFrom = null;
-            if (from == null || !e.target.closest || !e.target.closest(FIXED)) return;
-            const restore = () => {
-                window.scrollTo(0, from);
-                this.asscroll.currentPos = from;
-            };
-            restore();
-            requestAnimationFrame(() => requestAnimationFrame(restore));
-        });
         // Any manual input wins over a running jump.
         window.addEventListener("wheel", this.cancel, { capture: true, passive: true });
         window.addEventListener("touchstart", this.cancel, { capture: true, passive: true });
@@ -85,7 +65,7 @@ export default class Navigation {
     }
 
     scrollY() {
-        return this.asscroll.currentPos;
+        return this.scroll.y;
     }
 
     docTop(el) {
@@ -93,8 +73,7 @@ export default class Navigation {
     }
 
     maxScroll() {
-        const wrapper = document.querySelector("[asscroll]");
-        return Math.max(0, wrapper.getBoundingClientRect().height - window.innerHeight);
+        return Math.max(0, this.scroll.max);
     }
 
     // Where each jump lands. Sections land on the panel itself (past its empty top
@@ -134,10 +113,7 @@ export default class Navigation {
     }
 
     setScroll(y) {
-        this.asscroll.currentPos = y;
-        // Keep the native scroll position in step so keyboard and touch scrolling
-        // continue from here instead of snapping back.
-        window.scrollTo(0, y);
+        this.scroll.set(y);
     }
 
     cancel() {

@@ -2,7 +2,7 @@ import Experience from "../Experience.js"
 import * as THREE from "three"
 import GSAP from 'gsap';
 import { ScrollTrigger } from "gsap/ScrollTrigger.js";
-import ASScroll from '@ashthornton/asscroll'
+import Lenis from "lenis"
 import Navigation from "./Navigation.js"
 import Reveals from "./Reveals.js"
 import RenderFrames from "./RenderFrames.js"
@@ -95,12 +95,10 @@ export default class Controls {
         this.corner = new THREE.Vector3();
         GSAP.registerPlugin(ScrollTrigger);
 
-        document.querySelector(".page").style.overflow = "visible";
-
         this.setSmoothScroll();
         this.setScrollTrigger();
         this.reveals = new Reveals();
-        this.navigation = new Navigation(this.asscroll);
+        this.navigation = new Navigation(this.scroll);
         this.renderFrames = new RenderFrames(this);
 
         this.applyPose = this.applyPose.bind(this);
@@ -109,51 +107,37 @@ export default class Controls {
         this.applyPose();
     }
 
-    setupASScroll() {
-        // https://github.com/ashthornton/asscroll
-        const asscroll = new ASScroll({
-            // 0.3 was close to a raw wheel step; 0.1 glides without feeling detached.
-            ease: reduceMotion ? 1 : 0.1,
-            disableRaf: true
-        });
-
-
-        GSAP.ticker.add(asscroll.update);
-
-        ScrollTrigger.defaults({
-            scroller: asscroll.containerElement
-        });
-
-
-        ScrollTrigger.scrollerProxy(asscroll.containerElement, {
-            scrollTop(value) {
-                if (arguments.length) {
-                    asscroll.currentPos = value;
-                    return;
-                }
-                return asscroll.currentPos;
-            },
-            getBoundingClientRect() {
-                return { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
-            },
-            fixedMarkers: true
-        });
-
-
-        asscroll.on("update", ScrollTrigger.update);
-        ScrollTrigger.addEventListener("refresh", asscroll.resize);
-
-        requestAnimationFrame(() => {
-            asscroll.enable({
-                newScrollElements: document.querySelectorAll(".gsap-marker-start, .gsap-marker-end, [asscroll]")
-            });
-
-        });
-        return asscroll;
-    }
-
+    // Smooth wheel scrolling over the page's own (native) scroll, so the browser still
+    // owns keyboard, touch, focus and find-in-page scrolling, and ScrollTrigger reads the
+    // window directly: no scroller proxy. Lenis drops the smoothing itself when the
+    // visitor asks for reduced motion.
     setSmoothScroll() {
-        this.asscroll = this.setupASScroll();
+        const page = document.querySelector(".page");
+        page.style.overflow = "visible";
+        page.style.height = "auto";
+
+        const lenis = new Lenis({
+            // 0.1 glides without feeling detached from the wheel.
+            lerp: 0.1,
+            autoRaf: false,
+        });
+        lenis.on("scroll", ScrollTrigger.update);
+        // One clock for the scroll, the scrubs and the room.
+        GSAP.ticker.add((time) => lenis.raf(time * 1000));
+        GSAP.ticker.lagSmoothing(0);
+        ScrollTrigger.addEventListener("refresh", () => lenis.resize());
+        this.lenis = lenis;
+
+        // What the rest of the page reads and drives.
+        this.scroll = {
+            // Where the page is drawn right now.
+            get y() { return lenis.animatedScroll; },
+            // Where it is heading.
+            get target() { return lenis.targetScroll; },
+            get max() { return lenis.limit; },
+            // Jump without easing (jump navigation runs its own tweens and curtains).
+            set(y) { lenis.scrollTo(y, { immediate: true, force: true }); },
+        };
     }
 
     // Room, camera, rect light and floor circles as a pure function of the four spacer

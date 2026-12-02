@@ -23,7 +23,7 @@ export default class World extends EventEmitter{
         this.resources = this.experience.resources;
         this.theme = this.experience.theme;
 
-        this.resources.on("ready", () => {
+        this.resources.on("ready", async () => {
             this.environment = new Environment();
             this.floor = new Floor();
             this.room = new Room();
@@ -39,7 +39,10 @@ export default class World extends EventEmitter{
             };
             if (preloader.introDone) spawn();
             else preloader.once("introdone", spawn);
-            // this.controls = new Controls();
+            // Every shader of the room compiles in the background before its first frame,
+            // instead of all at once inside that frame.
+            await this.experience.renderer.precompile(this.scene, { hold: true });
+            this.experience.requestRender();
             this.emit("worldready");
         });
 

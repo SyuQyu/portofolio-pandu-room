@@ -1,5 +1,11 @@
 import * as THREE from "three"
 
+// The room, lights and hand-picked colours were all tuned before three.js had colour
+// management: hex values in code are used as-is (as working values), the way they
+// were when the scene was lit. Textures still decode from sRGB and the output still
+// encodes to sRGB.
+THREE.ColorManagement.enabled = false
+
 import Sizes from "./Utils/Sizes.js"
 import Time from "./Utils/Time.js"
 import Resources from "./Utils/Resources.js"
@@ -82,6 +88,9 @@ export default class Experience {
         this.world.update();
 
         if (this.miniView) this.miniView.tick();
+
+        // Hold frames while the scene's shaders compile (Renderer.precompile).
+        if (this.renderer.compiling) return;
 
         // Render on demand: skip frames where nothing on screen changed.
         if (!this.scheduler || this.scheduler.shouldRender()) {

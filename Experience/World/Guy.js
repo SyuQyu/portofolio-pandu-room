@@ -87,7 +87,15 @@ export default class Guy {
     }
 
     load() {
-        this.experience.resources.loaders.gltfLoader.load("/models/guy.glb", (gltf) => {
+        this.experience.resources.loaders.gltfLoader.load("/models/guy.glb", async (gltf) => {
+            gltf.scene.traverse((node) => {
+                if (!node.isMesh) return;
+                node.castShadow = true;
+                node.receiveShadow = true;
+                node.frustumCulled = false; // the skinned bounds lag behind the poses
+            });
+            // Shaders compile in the background before he joins the room.
+            await this.experience.renderer.precompile(gltf.scene);
             this.setModel(gltf.scene);
             this.setAnimations(gltf.scene, gltf.animations);
             this.doors = new WardrobeDoors(this.room.actualRoom, this.room.roomChildren.wardrobe);
@@ -111,11 +119,7 @@ export default class Guy {
         this.chairOut = 0;
         this.mats = {};
         model.traverse((node) => {
-            if (!node.isMesh) return;
-            node.castShadow = true;
-            node.receiveShadow = true;
-            node.frustumCulled = false; // the skinned bounds lag behind the poses
-            this.mats[node.material.name] = node.material;
+            if (node.isMesh) this.mats[node.material.name] = node.material;
         });
         this.dayColors = {};
         Object.keys(PYJAMAS).forEach((k) => { if (this.mats[k]) this.dayColors[k] = this.mats[k].color.clone(); });

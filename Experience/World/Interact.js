@@ -210,7 +210,7 @@ export default class Interact {
 
     scrollY() {
         const c = this.experience.controls;
-        return c && c.asscroll ? c.asscroll.currentPos : window.scrollY;
+        return c && c.scroll ? c.scroll.y : window.scrollY;
     }
 
     pokeCat() {

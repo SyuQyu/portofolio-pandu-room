@@ -9,11 +9,10 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@ashthornton/asscroll": "^2.0.11",
     "events": "^3.3.0",
-    "gsap": "^3.10.4",
-    "lil-gui": "^0.17.0",
-    "three": "^0.142.0",
-    "vite": "^3.0.0"
+    "gsap": "^3.15.1",
+    "lenis": "^1.3.27",
+    "three": "^0.187.0",
+    "vite": "^8.3.8"
   }
 }

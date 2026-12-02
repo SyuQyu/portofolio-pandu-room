@@ -44,7 +44,7 @@ export default class PcScreen {
         this.canvas.height = H;
         this.ctx = this.canvas.getContext("2d");
         this.texture = new THREE.CanvasTexture(this.canvas);
-        this.texture.encoding = THREE.sRGBEncoding;
+        this.texture.colorSpace = THREE.SRGBColorSpace;
         this.texture.flipY = this.video.flipY;
         // The screen's UVs run upside down (the videos are stored turned to match).
         this.texture.center.set(0.5, 0.5);

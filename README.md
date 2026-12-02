@@ -1,6 +1,6 @@
 # Pandu Utomo · Portfolio (3D room)
 
-Scroll-driven 3D room portfolio built with Three.js, GSAP ScrollTrigger and ASScroll on Vite.
+Scroll-driven 3D room portfolio built with Three.js, GSAP ScrollTrigger and Lenis on Vite.
 The look and the room scene come from `portofolio-3d-website`; the content comes from
 `portofolio-pandu-2023` and the CV.
 

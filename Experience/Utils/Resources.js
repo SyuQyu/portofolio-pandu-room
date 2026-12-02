@@ -1,8 +1,8 @@
 import * as THREE from "three"
 
 import { EventEmitter } from "events";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
-import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { DRACOLoader, DRACO_GLTF_CONFIG } from "three/addons/loaders/DRACOLoader.js"
 import Experience from "../Experience";
 
 export default class Resources extends EventEmitter {
@@ -26,7 +26,9 @@ export default class Resources extends EventEmitter {
         this.loaders = {};
         this.loaders.gltfLoader = new GLTFLoader();
         this.loaders.dracoLoader = new DRACOLoader();
-        this.loaders.dracoLoader.setDecoderPath("/draco/");
+        // The glTF-only decoder that ships with three (smaller, versioned with the loader,
+        // hashed by Vite so it caches long).
+        this.loaders.dracoLoader.setDecoderPath(DRACO_GLTF_CONFIG);
         this.loaders.gltfLoader.setDRACOLoader(this.loaders.dracoLoader);
     }
     startLoading() {
@@ -51,7 +53,7 @@ export default class Resources extends EventEmitter {
                 this.videoTexture[asset.name].minFilter = THREE.NearestFilter;
                 this.videoTexture[asset.name].mageFilter = THREE.NearestFilter;
                 this.videoTexture[asset.name].generateMipmaps = false;
-                this.videoTexture[asset.name].encoding = THREE.sRGBEncoding;
+                this.videoTexture[asset.name].colorSpace = THREE.SRGBColorSpace;
 
                 this.singleAssetLoad(asset, this.videoTexture[asset.name]);
             }

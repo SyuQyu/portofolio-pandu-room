@@ -55,6 +55,14 @@ const PATHS = [
 // The model's nose points along +Z in its own space; turn it to face +X at yaw 0.
 const MODEL_YAW = Math.PI / 2;
 
+function castShadows(model) {
+    model.traverse((node) => {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+    });
+}
+
 export default class Cat {
     constructor() {
         this.experience = new Experience();
@@ -69,7 +77,10 @@ export default class Cat {
 
     load() {
         const loader = this.experience.resources.loaders.gltfLoader;
-        loader.load("/models/cat.glb", (gltf) => {
+        loader.load("/models/cat.glb", async (gltf) => {
+            // Shaders compile in the background before it joins the room.
+            castShadows(gltf.scene);
+            await this.experience.renderer.precompile(gltf.scene);
             this.setModel(gltf.scene);
             this.setAnimations(gltf.scene, gltf.animations);
             // Pop in after the furniture has, as the last piece of the room.
@@ -80,11 +91,6 @@ export default class Cat {
     }
 
     setModel(model) {
-        model.traverse((node) => {
-            if (!node.isMesh) return;
-            node.castShadow = true;
-            node.receiveShadow = true;
-        });
         model.rotation.y = MODEL_YAW;
         model.scale.setScalar(SCALE);
 

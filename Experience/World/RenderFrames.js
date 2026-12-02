@@ -175,7 +175,7 @@ export default class RenderFrames {
                 ctx.imageSmoothingQuality = "high";
                 ctx.drawImage(img, 0, 0, w, h);
                 const texture = new THREE.CanvasTexture(canvas);
-                texture.encoding = THREE.sRGBEncoding;
+                texture.colorSpace = THREE.SRGBColorSpace;
                 // The frame meshes' UVs come from the GLB (glTF convention: v runs down).
                 texture.flipY = false;
                 texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());

@@ -182,6 +182,29 @@ body {
   position: relative;
 }
 
+/* Lenis (smooth wheel scrolling, Controls.js) */
+/* No native scrollbar, as before (ASScroll hid it): the rail is the page's map, and a
+   bar would also shrink the viewport under the 100vw layers into a sideways scroll. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
 /* Preloader Stuff --------------------------------------------------------------*/
 .animatedis {
   display: inline-block;

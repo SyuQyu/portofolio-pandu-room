@@ -129,6 +129,9 @@ export default class Environment {
 
     applyEnvLevel() {
         const v = this.envLevel.value;
+        // Materials lit by scene.environment take the scene's level (three r163+);
+        // the per-material value only counts for a material with its own envMap.
+        this.scene.environmentIntensity = v;
         for (let i = 0; i < this.materials.length; i++) {
             this.materials[i].envMapIntensity = v;
         }

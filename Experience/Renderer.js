@@ -11,7 +11,28 @@ export default class Renderer {
 
         // console.log(this.camera, this.camera.perspectiveCamera)
 
+        // While shaders compile in the background, frames are held (see Experience):
+        // drawing with a program that is still linking would block the page until it is.
+        this.compiling = 0;
+
         this.setRenderer();
+    }
+
+    // Compile every shader `object` needs, with `scene`'s lights, without blocking the
+    // page: the driver compiles in parallel (KHR_parallel_shader_compile) and this
+    // resolves once all of them are ready, so the first frame that draws them is cheap.
+    // Pass `hold` to keep frames from drawing meanwhile (the whole scene, before the
+    // intro); objects compiled before they are added to the scene need no hold.
+    async precompile(object = this.scene, { hold = false } = {}) {
+        if (hold) this.compiling++;
+        try {
+            await this.renderer.compileAsync(object, this.camera.orthographicCamera, this.scene);
+        } catch (e) {
+            // Worst case the first frame compiles them, as it always used to.
+            console.warn(e);
+        } finally {
+            if (hold) this.compiling--;
+        }
     }
 
     setRenderer() {
@@ -19,8 +40,8 @@ export default class Renderer {
             canvas: this.canvas,
             antialias: true,
         });
-        this.renderer.physicallyCorrectLights = true;
-        this.renderer.outputEncoding = THREE.sRGBEncoding;
+        // Physically based light units are the default since r155.
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         // Linear, like Blender's "Standard" view: the model's pastel albedos
         // come through clean. The light rig (Environment.js) is balanced so a
         // white wall in full sun lands just under 1.0 instead of being tone
@@ -31,7 +52,7 @@ export default class Renderer {
         // Matches the ground's far tone, for any frame before the floor draws.
         this.renderer.setClearColor("#aebbd6", 1);
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.type = THREE.PCFShadowMap;
         this.renderer.setSize(this.sizes.width, this.sizes.height);
         this.renderer.setPixelRatio(this.sizes.pixelRatio);
     }

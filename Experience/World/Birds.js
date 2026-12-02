@@ -107,8 +107,13 @@ export default class Birds {
             b.move = null; // the move in progress
             b.root.scale.setScalar(0);
             b.size = SIZE;
-            this.room.actualRoom.add(b.root);
             return b;
+        });
+        // Shaders compile in the background before they join the room.
+        const flock = new THREE.Group();
+        this.birds.forEach((b) => flock.add(b.root));
+        this.experience.renderer.precompile(flock).then(() => {
+            this.birds.forEach((b) => this.room.actualRoom.add(b.root));
         });
         // Same reflection level as the rest of the room (otherwise they glare).
         this.birds.forEach((b) => this.experience.world.environment.collectMaterials(b.root));

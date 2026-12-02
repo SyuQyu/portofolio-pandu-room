@@ -7,16 +7,18 @@ export default defineConfig({
         watch: { ignored: ["**/dist/**"] },
     },
     build: {
-        // three.js alone is ~590 KB minified (~150 KB gzip) and cannot shrink further
-        // without dropping features; it now ships as its own long-cached chunk.
-        chunkSizeWarningLimit: 650,
-        rollupOptions: {
+        // three.js alone is ~600 KB minified (~150 KB gzip) and cannot shrink further
+        // without dropping features; it ships as its own long-cached chunk.
+        chunkSizeWarningLimit: 700,
+        rolldownOptions: {
             output: {
                 // Vendor code changes far less often than the app: split it so a content
                 // or style deploy does not make returning visitors re-download three/gsap.
-                manualChunks(id) {
-                    if (id.includes("node_modules/three/")) return "three"
-                    if (id.includes("node_modules/gsap/") || id.includes("node_modules/@ashthornton/")) return "gsap"
+                codeSplitting: {
+                    groups: [
+                        { name: "three", test: /node_modules[\/]three[\/]/ },
+                        { name: "gsap", test: /node_modules[\/](gsap|lenis)[\/]/ },
+                    ],
                 },
             },
         },
