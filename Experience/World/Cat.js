@@ -2,6 +2,7 @@ import * as THREE from "three";
 import GSAP from "gsap";
 import Experience from "../Experience.js";
 import { SLOT_MS, frameSlot } from "../Utils/RenderScheduler.js";
+import { FLOOR_Y, onFloor } from "./FloorPlan.js";
 
 // A cat that wanders the open floor of the room.
 //
@@ -21,7 +22,6 @@ import { SLOT_MS, frameSlot } from "../Utils/RenderScheduler.js";
 // Cost: the cat steps on the render scheduler's 30 Hz clock (the same frame slots the
 // wall/PC videos refresh on), so in views that show the videos it adds no renders of
 // its own; and it stops entirely while it is outside the camera's view.
-const FLOOR_Y = 0.22;
 const SCALE = 0.3; // the model is 1.9 units tall; a cat stands about half a bed high
 const SPEED = 0.26; // room units per second
 // Ground covered by one walk cycle at SCALE (paw travel during stance), so the clip is
@@ -35,17 +35,10 @@ const ACCEL = 0.5; // change of walking speed, units/s^2
 // How long a pose change takes (s), keyed by the pose being entered.
 const FADE = { idle: 0.8, walk: 0.35, sit: 1.0, lie: 1.3 };
 
-// The floor is a square turned ~35 deg in room space. Spots are given in floor
-// coordinates instead: (s, t) from the front corner, s toward the left corner (the desk
-// side), t toward the right corner (the wardrobe side), both 0..1. They were picked
-// from a free-floor map built from the furniture's geometry: the strip along the open
-// front edges, the gap between the low table and the bed, the space behind the table,
-// and the spot in front of the wardrobe.
-const FLOOR = { front: [0.18, 3.56], toLeft: [-3.63, -2.57], toRight: [3.13, -4.41] };
-const onFloor = (s, t) => [
-    FLOOR.front[0] + FLOOR.toLeft[0] * s + FLOOR.toRight[0] * t,
-    FLOOR.front[1] + FLOOR.toLeft[1] * s + FLOOR.toRight[1] * t,
-];
+// Spots in floor coordinates (see FloorPlan.js), picked from a free-floor map built from the
+// furniture's geometry: the strip along the open front edges, the gap between the low
+// table and the bed, and the spot in front of the wardrobe. The space behind the table
+// is left to the room's owner, who walks there between the desk and the bed.
 const SPOTS = {
     corner: onFloor(0.12, 0.14), // front corner, by the pink mat
     desk: onFloor(0.38, 0.12), // in front of the desk
@@ -54,11 +47,10 @@ const SPOTS = {
     wardrobe: onFloor(0.24, 0.76), // at the wardrobe's feet
     lane: onFloor(0.18, 0.6), // into the gap between the table and the bed
     gap: onFloor(0.42, 0.6),
-    back: onFloor(0.62, 0.46), // behind the table, between the chair and the bed
 };
 const PATHS = [
     ["corner", "desk"], ["corner", "front"], ["front", "lane"], ["front", "right"],
-    ["right", "wardrobe"], ["right", "lane"], ["lane", "gap"], ["gap", "back"],
+    ["right", "wardrobe"], ["right", "lane"], ["lane", "gap"],
 ];
 // The model's nose points along +Z in its own space; turn it to face +X at yaw 0.
 const MODEL_YAW = Math.PI / 2;
