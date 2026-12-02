@@ -292,7 +292,18 @@ export const i18n = {
         document.documentElement.lang = this.lang;
         root.querySelectorAll("[data-i18n]").forEach((el) => {
             const text = this.t(el.dataset.i18n);
-            if (el.textContent !== text) el.textContent = text;
+            if (el.textContent.replace(/ /g, " ") === text) return;
+            // Split into letters by the intro (convertDivsToSpans)? Keep it split, each
+            // letter where the animation left it (the welcome line is hidden by then).
+            const letter = el.querySelector(".animatedis");
+            if (letter) {
+                const style = letter.getAttribute("style");
+                el.innerHTML = Array.from(text).map((ch) => (ch === " "
+                    ? "<span>&nbsp;</span>"
+                    : `<span class="animatedis"${style ? ` style="${style.replace(/"/g, "&quot;")}"` : ""}>${ch.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</span>`)).join("");
+                return;
+            }
+            el.textContent = text;
         });
         root.querySelectorAll("[data-i18n-attr]").forEach((el) => {
             el.dataset.i18nAttr.split(";").forEach((pair) => {
