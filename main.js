@@ -14,7 +14,11 @@ setLanguageButton()
 requestAnimationFrame(() => setTimeout(() => {
     const experience = new Experience(document.querySelector(".experience-canvas"))
     // Case studies; a shared #case-... link opens once the room has built.
-    const cases = setupCases({ lenis: () => experience.controls && experience.controls.lenis })
+    const cases = setupCases({
+        lenis: () => experience.controls && experience.controls.lenis,
+        // The monitor the case opens on, once the room and its actors are up.
+        screen: () => experience.controls && experience.controls.screenFocus,
+    })
     experience.preloader.once("introdone", () => {
         cases.openFromHash()
         window.addEventListener("hashchange", () => cases.openFromHash())

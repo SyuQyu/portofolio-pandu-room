@@ -6,6 +6,7 @@ import Lenis from "lenis"
 import Navigation from "./Navigation.js"
 import Reveals from "./Reveals.js"
 import RenderFrames from "./RenderFrames.js"
+import ScreenFocus from "./ScreenFocus.js"
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Camera/room moves trail the scroll by a little over a second and ease in and out of
@@ -100,6 +101,8 @@ export default class Controls {
         this.reveals = new Reveals();
         this.navigation = new Navigation(this.scroll);
         this.renderFrames = new RenderFrames(this);
+        // "Read the case study": the camera turns to the monitor (data/cases.js).
+        this.screenFocus = new ScreenFocus(this);
 
         this.applyPose = this.applyPose.bind(this);
         this.sizes.on("resize", this.applyPose);
@@ -168,6 +171,7 @@ export default class Controls {
             this.rectLight.height = rect[1];
         }
         this.circles.forEach((circle, i) => circle.scale.setScalar(CIRCLE_SCALE[i] * this.progress[i]));
+        if (this.screenFocus) this.screenFocus.afterPose();
     }
 
     // Pan the camera in its own plane so the frame sits in the middle of the screen, and

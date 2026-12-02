@@ -1520,6 +1520,58 @@ body.laser-on { cursor: none; }
   .case-dialog[open] { animation: none; }
 }
 
+/* The browser bar only shows when the case is on the room's monitor. */
+.case-bar { display: none; }
+/* On the monitor (data/cases.js + ScreenFocus.js): laid over the screen's rectangle,
+   no backdrop, the page panels out of the way. left/top/width/height come inline. */
+.case-dialog.on-screen {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  animation: none;
+  transition: opacity 0.35s var(--ease-out);
+}
+.case-dialog.on-screen.arriving { opacity: 0; pointer-events: none; }
+.case-dialog.on-screen::backdrop { background-color: transparent; }
+.case-dialog.on-screen .case-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  background-color: color-mix(in srgb, var(--color-text) 8%, var(--color-background));
+  border-bottom: 1px solid var(--color-line);
+}
+.case-dots { display: flex; gap: 6px; }
+.case-dots i { width: 9px; height: 9px; border-radius: 50%; background-color: #e5737f; }
+.case-dots i:nth-child(2) { background-color: #e8c26a; }
+.case-dots i:nth-child(3) { background-color: #7ad0ac; }
+.case-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background-color: var(--color-background);
+  border-radius: 999px;
+}
+.case-dialog.on-screen .case-inner { flex: 1; min-height: 0; max-height: none; }
+.case-dialog.on-screen .case-close { top: 10px; right: 10px; width: 34px; height: 34px; }
+.case-dialog.on-screen .case-image { aspect-ratio: 16 / 7; }
+body.case-focus .page { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+.page { transition: opacity 0.4s 0.5s; }
+
 /* Inline index at the top of the long Work panel. */
 .work-index {
   display: grid;

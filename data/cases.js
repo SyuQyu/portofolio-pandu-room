@@ -7,19 +7,37 @@ import { i18n } from "./i18n.js";
 // Esc or a click outside closes it, and focus goes back to the button. The page's
 // smooth scroll pauses while it is open. Each case has its own link (#case-oils...),
 // so a case study can be shared directly; it opens once the room has built.
+//
+// On a landscape screen from tablet size up, the case opens on the room's monitor: the
+// camera turns to face the left monitor (Experience/World/ScreenFocus.js), the page
+// panels step aside, and the dialog is laid over the screen like the page it shows,
+// with a browser bar on top. Closing turns the camera back. Phones get the plain dialog.
 
 const esc = (s = "") =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ext = (href, label) =>
     `<a class="text-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
-export function setupCases({ lenis }) {
+export function setupCases({ lenis, screen = () => null }) {
     const dialog = document.createElement("dialog");
     dialog.className = "case-dialog";
     dialog.setAttribute("aria-labelledby", "case-title");
     document.body.appendChild(dialog);
     let current = null;
     let opener = null;
+    let focus = null; // the monitor, while the case is on it
+
+    // Lay the dialog over the monitor's screen (CSS pixels from the camera).
+    const place = () => {
+        if (!focus) return;
+        const r = focus.rect();
+        Object.assign(dialog.style, {
+            left: `${r.left}px`,
+            top: `${r.top}px`,
+            width: `${r.width}px`,
+            height: `${r.height}px`,
+        });
+    };
 
     const render = () => {
         const T = i18n.table(i18n.lang);
@@ -33,6 +51,10 @@ export function setupCases({ lenis }) {
         ].filter(Boolean).join("");
         const list = c.built || c.features;
         dialog.innerHTML = `
+            <div class="case-bar" aria-hidden="true">
+                <span class="case-dots"><i></i><i></i><i></i></span>
+                <span class="case-url">${esc(location.host)}/#case-${esc(w.id)}</span>
+            </div>
             <div class="case-inner" data-lenis-prevent>
                 <button class="case-close" type="button" aria-label="${esc(T("case.close"))}">
                     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -60,9 +82,23 @@ export function setupCases({ lenis }) {
         current = id;
         opener = from || document.activeElement;
         render();
-        if (!dialog.open) dialog.showModal();
+        const wasOpen = dialog.open;
+        if (!wasOpen) {
+            const f = screen();
+            if (f && f.available()) {
+                focus = f;
+                dialog.classList.add("on-screen", "arriving");
+                document.body.classList.add("case-focus");
+                focus.enter(() => {
+                    if (!focus) return;
+                    place();
+                    dialog.classList.remove("arriving");
+                });
+            }
+            dialog.showModal();
+        }
         dialog.querySelector(".case-inner").scrollTop = 0;
-        dialog.querySelector(".case-close").focus();
+        dialog.querySelector(".case-close").focus({ preventScroll: true });
         const l = lenis();
         if (l) l.stop();
         history.replaceState(null, "", `#case-${id}`);
@@ -74,6 +110,13 @@ export function setupCases({ lenis }) {
 
     dialog.addEventListener("close", () => {
         current = null;
+        if (focus) {
+            focus.leave();
+            focus = null;
+            dialog.classList.remove("on-screen", "arriving");
+            dialog.removeAttribute("style");
+            document.body.classList.remove("case-focus");
+        }
         const l = lenis();
         if (l) l.start();
         if (location.hash.startsWith("#case-")) history.replaceState(null, "", location.pathname + location.search);
@@ -93,6 +136,8 @@ export function setupCases({ lenis }) {
     });
 
     i18n.on("change", () => { if (current) render(); });
+    // The camera re-frames the screen on resize (Controls.applyPose): follow it.
+    window.addEventListener("resize", () => requestAnimationFrame(place));
 
     return {
         // A shared link (#case-...): open it.
