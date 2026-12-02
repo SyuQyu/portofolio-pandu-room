@@ -12,6 +12,7 @@ import KittenRain from "./KittenRain.js";
 //   monitor      shows his work list, then takes you to it
 //   mailbox      sends a letter: the envelope flies out and your mail app opens
 //   birds        take fright and fly off, and come back later
+//   radio        plays or pauses the lofi radio (music notes rise off it while it plays)
 //
 // Also here: the laser dot for the cat (Laser.js), the heads that follow the cursor
 // (lookPoint, used by Cat.js and Guy.js), everyone dozing off when the visitor has gone
@@ -96,6 +97,10 @@ export default class Interact {
             el.removeAttribute("role");
             el.setAttribute("aria-hidden", "true");
         });
+        this.notes = this.bubble("speech speech-notes", 0);
+        this.notes.innerHTML = "<span>♪</span><span>♫</span><span>♪</span>";
+        this.notes.removeAttribute("role");
+        this.notes.setAttribute("aria-hidden", "true");
         this.guyAlert = this.bubble("speech speech-alert", 0.38);
         this.catAlert = this.bubble("speech speech-alert", 0.2);
         [this.guyAlert, this.catAlert].forEach((el) => { el.textContent = "!"; el.setAttribute("aria-hidden", "true"); });
@@ -149,6 +154,12 @@ export default class Interact {
                 label: () => (room.deskLampOn ? "Turn the lamp off" : "Turn the lamp on"),
                 meshes: () => [this.lampBox], ready: () => this.built(room.bedBody),
                 action: () => this.toggleLamp(),
+            },
+            {
+                id: "radio", key: true,
+                label: () => (this.experience.sound.music && this.experience.sound.music.playing ? "Pause the lofi radio" : "Play lofi radio"),
+                meshes: () => [w.radio && w.radio.body], ready: () => w.radio && w.radio.ready,
+                action: () => this.toggleRadio(),
             },
             {
                 id: "window", key: false,
@@ -586,6 +597,12 @@ export default class Interact {
         this.experience.requestRender();
     }
 
+    toggleRadio() {
+        const sound = this.experience.sound;
+        sound.toggleMusic();
+        this.room.wobble(this.world.radio.group);
+    }
+
     switchSky() {
         this.experience.theme.toggleButton.click();
         const sound = this.experience.sound;
@@ -720,7 +737,9 @@ export default class Interact {
 
         if (!this.asleep && now - this.lastInput > IDLE_MS && document.visibilityState === "visible") this.sleepAll();
 
-        const { guy, cat } = this.world;
+        const { guy, cat, radio } = this.world;
+        const music = this.experience.sound && this.experience.sound.music;
+        this.toggle(this.notes, radio && radio.ready && music && music.playing && this.coverFree(radio), radio);
         this.toggle(this.guyZzz, guy && guy.dozing(), guy);
         this.toggle(this.catZzz, cat && cat.sleeping && cat.pose === "lie" && cat.weights && cat.weights.lie > 0.8, cat);
 
@@ -732,9 +751,26 @@ export default class Interact {
             }
             this.place(el);
         });
-        [this.guyZzz, this.catZzz].forEach((el) => {
+        [this.guyZzz, this.catZzz, this.notes].forEach((el) => {
             if (el.classList.contains("is-visible")) this.place(el);
         });
+    }
+
+    // Is a target's spot on screen and not under a panel? (Checked a few times a second.)
+    coverFree(owner) {
+        const now = performance.now();
+        if (owner._coverAt && now - owner._coverAt < COVER_CHECK_MS) return owner._cover;
+        owner._coverAt = now;
+        const p = owner.headPosition(this.tmp).project(this.camera);
+        const x = (p.x + 1) / 2 * window.innerWidth;
+        const y = (1 - p.y) / 2 * window.innerHeight;
+        let free = x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
+        if (free) {
+            const el = document.elementFromPoint(x, y);
+            free = !(el && el.closest && el.closest(".section, .preloader:not(.hidden)"));
+        }
+        owner._cover = free;
+        return free;
     }
 
     toggle(el, on, owner) {

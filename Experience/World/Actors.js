@@ -7,3 +7,4 @@ export { default as Birds } from "./Birds.js";
 export { default as PcScreen } from "./PcScreen.js";
 export { default as Interact } from "./Interact.js";
 export { default as Laser } from "./Laser.js";
+export { default as Radio } from "./Radio.js";

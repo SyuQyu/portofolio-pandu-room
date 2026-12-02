@@ -334,6 +334,16 @@ export default class Guy {
         return interact ? interact.lookPoint(head, out) : null;
     }
 
+    // Nodding along to the lofi radio: a dip of the chin on every beat, while he is
+    // upright and awake.
+    nod() {
+        const sound = this.experience.sound;
+        const phase = sound && !sound.muted && sound.music && sound.music.beatPhase();
+        if (phase == null || phase === false || this.sleeping || this.pose === "lie" || this.pose === "walk" || this.body.rotation.x !== 0) return 0;
+        // Down quickly on the beat, back up slowly.
+        return 0.09 * Math.pow(1 - phase, 3);
+    }
+
     // Asleep right now (not just about to be)?
     dozing() {
         const s = this.plan && this.plan[0];
@@ -446,6 +456,7 @@ export default class Guy {
         // Slides drive the pose weights themselves.
         const s = this.plan && this.plan[0];
         if (!(s && s.go && s.t < 1)) this.blend(dt);
+        this.look.bob = this.nod();
         this.look.before();
         this.mixer.update(dt);
         this.look.after((h, out) => this.aim(h, out), this.heading, dt);

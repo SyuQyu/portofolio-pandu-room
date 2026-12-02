@@ -1,7 +1,13 @@
-// Small sound effects for the room, made on the fly with Web Audio (no sound files to
-// download, nothing to license). Off until the visitor turns it on with the speaker
-// button next to the theme toggle; the choice is remembered on this device.
+// The room's audio: a lofi radio (Lofi.js) and small sound effects, all made on the fly
+// with Web Audio (no sound files to download, nothing to license).
 //
+// The speaker button next to the theme toggle opens a small panel: play or pause the
+// radio and skip to the next track, a volume slider, mute, and a switch for the room's
+// sound effects. The radio in the room (Radio.js) plays and pauses it too. Nothing
+// makes a sound until the visitor asks; volume, mute and the effects switch are
+// remembered on this device.
+//
+// Effects:
 //   meow    a cat's "mi-aow": a buzzy voice through two vowel formants, pitch up then down
 //   mrrp    the short trill a cat makes on catching something
 //   purr    a soft low rumble, pulsing ~25 times a second
@@ -12,61 +18,202 @@
 //   whoosh  a letter flying out of the mailbox
 //   chime   day turning to night (or back)
 const KEY = "room-sound";
-const VOLUME = 0.32;
+const VOLUME_KEY = "room-volume";
+const MUTE_KEY = "room-mute";
+const SFX_LEVEL = 0.32;
+const MUSIC_LEVEL = 0.55;
+
+const ICONS = {
+    speaker: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    muted: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    play: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor"/></svg>',
+    next: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6v12l8.5-6L6 6Zm9.5 0H18v12h-2.5z" fill="currentColor"/></svg>',
+};
 
 export default class Sound {
     constructor() {
-        this.enabled = false;
-        try { this.enabled = localStorage.getItem(KEY) === "on"; } catch (e) { /* storage blocked */ }
-        this.makeButton();
+        this.enabled = false; // sound effects
+        this.volume = 0.7;
+        this.muted = false;
+        try {
+            this.enabled = localStorage.getItem(KEY) === "on";
+            const v = parseFloat(localStorage.getItem(VOLUME_KEY));
+            if (!Number.isNaN(v)) this.volume = Math.min(1, Math.max(0, v));
+            this.muted = localStorage.getItem(MUTE_KEY) === "1";
+        } catch (e) { /* storage blocked */ }
+        // The music engine loads the first time it is wanted (Lofi.js).
+        this.music = null;
+        this.makePanel();
     }
 
-    makeButton() {
+    store(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+    }
+
+    makePanel() {
         const bar = document.querySelector(".toggle-bar");
         if (!bar) return;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "sound-button";
-        btn.setAttribute("aria-label", "Room sounds");
-        btn.innerHTML = `
-            <svg class="sound-on" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <svg class="sound-off" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-        btn.addEventListener("click", () => this.toggle());
+        btn.setAttribute("aria-label", "Sound and lofi radio");
+        btn.setAttribute("aria-expanded", "false");
+        btn.setAttribute("aria-controls", "audio-panel");
+        btn.innerHTML = `<span class="sound-icon">${ICONS.speaker}</span><span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>`;
         bar.prepend(btn);
         this.button = btn;
+
+        const panel = document.createElement("div");
+        panel.className = "audio-panel";
+        panel.id = "audio-panel";
+        panel.setAttribute("role", "group");
+        panel.setAttribute("aria-label", "Sound");
+        panel.hidden = true;
+        panel.innerHTML = `
+            <div class="audio-now">
+                <span class="audio-kicker">Lofi radio</span>
+                <span class="audio-title" aria-live="polite"></span>
+            </div>
+            <div class="audio-row">
+                <button type="button" class="audio-btn audio-play"></button>
+                <button type="button" class="audio-btn audio-next" aria-label="Next track">${ICONS.next}</button>
+                <button type="button" class="audio-btn audio-mute"></button>
+                <input class="audio-volume" type="range" min="0" max="100" step="1" aria-label="Volume">
+            </div>
+            <label class="audio-sfx"><input type="checkbox"> Room sound effects</label>`;
+        bar.after(panel);
+        this.panel = panel;
+        this.ui = {
+            title: panel.querySelector(".audio-title"),
+            play: panel.querySelector(".audio-play"),
+            next: panel.querySelector(".audio-next"),
+            mute: panel.querySelector(".audio-mute"),
+            volume: panel.querySelector(".audio-volume"),
+            sfx: panel.querySelector(".audio-sfx input"),
+        };
+
+        btn.addEventListener("click", () => {
+            this.openPanel(panel.hidden);
+            this.loadMusic();
+        });
+        this.ui.play.addEventListener("click", () => this.toggleMusic());
+        this.ui.next.addEventListener("click", async () => {
+            const music = await this.loadMusic();
+            music.next();
+            if (!music.playing) this.toggleMusic();
+        });
+        this.ui.mute.addEventListener("click", () => this.setMuted(!this.muted));
+        this.ui.volume.addEventListener("input", () => {
+            this.setVolume(this.ui.volume.value / 100);
+            if (this.muted && this.volume > 0) this.setMuted(false);
+        });
+        this.ui.sfx.addEventListener("change", () => {
+            this.enabled = this.ui.sfx.checked;
+            this.store(KEY, this.enabled ? "on" : "off");
+            if (this.enabled) this.play("click");
+        });
+        // Close on Esc (back to the button) and on a click elsewhere.
+        panel.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                this.openPanel(false);
+                btn.focus();
+            }
+        });
+        document.addEventListener("pointerdown", (e) => {
+            if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) this.openPanel(false);
+        });
         this.sync();
+    }
+
+    // Play or pause the radio (the panel's button, the radio in the room). Playing
+    // unmutes: nobody presses play to hear nothing. Returns whether it now plays.
+    async toggleMusic() {
+        // The click that asked for it starts the audio (browsers want a gesture).
+        this.context();
+        const music = await this.loadMusic();
+        if (!music.playing && this.muted) this.setMuted(false);
+        return music.toggle();
+    }
+
+    loadMusic() {
+        if (!this.musicLoading) {
+            this.musicLoading = import("./Lofi.js").then(({ default: Lofi }) => {
+                this.music = new Lofi(this);
+                this.music.onChange(() => this.sync());
+                this.sync();
+                return this.music;
+            });
+        }
+        return this.musicLoading;
+    }
+
+    openPanel(open) {
+        this.panel.hidden = !open;
+        this.button.setAttribute("aria-expanded", String(open));
     }
 
     sync() {
         if (!this.button) return;
-        this.button.setAttribute("aria-pressed", String(this.enabled));
-        this.button.classList.toggle("is-on", this.enabled);
+        const playing = !!(this.music && this.music.playing);
+        this.button.classList.toggle("is-playing", playing && !this.muted);
+        this.button.querySelector(".sound-icon").innerHTML = this.muted ? ICONS.muted : ICONS.speaker;
+        this.ui.title.textContent = this.music ? this.music.title : "Press play";
+        this.ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
+        this.ui.play.setAttribute("aria-label", playing ? "Pause the lofi radio" : "Play the lofi radio");
+        this.ui.mute.innerHTML = this.muted ? ICONS.muted : ICONS.speaker;
+        this.ui.mute.setAttribute("aria-label", this.muted ? "Unmute" : "Mute");
+        this.ui.mute.setAttribute("aria-pressed", String(this.muted));
+        this.ui.volume.value = String(Math.round(this.volume * 100));
+        this.ui.volume.style.setProperty("--fill", `${Math.round(this.volume * 100)}%`);
+        this.ui.sfx.checked = this.enabled;
     }
 
-    toggle() {
-        this.enabled = !this.enabled;
-        try { localStorage.setItem(KEY, this.enabled ? "on" : "off"); } catch (e) { /* storage blocked */ }
+    setVolume(v) {
+        this.volume = v;
+        this.store(VOLUME_KEY, String(v));
+        this.applyLevels();
         this.sync();
-        if (this.enabled) this.play("click");
     }
 
-    // The audio graph is only made once sound is on (and after a click, so the browser
-    // lets it start).
+    setMuted(m) {
+        this.muted = m;
+        this.store(MUTE_KEY, m ? "1" : "0");
+        this.applyLevels();
+        this.sync();
+    }
+
+    applyLevels() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.03);
+        this.musicOut.gain.setTargetAtTime(MUSIC_LEVEL * this.volume * this.volume, now, 0.03);
+        this.out.gain.setTargetAtTime(SFX_LEVEL * Math.max(this.volume, 0.25), now, 0.03);
+    }
+
+    // The audio graph is only made on the first sound asked for (after a click, so the
+    // browser lets it start).
     context() {
         if (!this.ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return null;
             this.ctx = new AC();
-            this.out = this.ctx.createGain();
-            this.out.gain.value = VOLUME;
-            this.out.connect(this.ctx.destination);
+            this.master = this.ctx.createGain();
+            this.master.connect(this.ctx.destination);
+            this.out = this.ctx.createGain(); // effects
+            this.out.connect(this.master);
+            this.musicOut = this.ctx.createGain();
+            this.musicOut.connect(this.master);
+            this.master.gain.value = this.muted ? 0 : 1;
+            this.musicOut.gain.value = MUSIC_LEVEL * this.volume * this.volume;
+            this.out.gain.value = SFX_LEVEL * Math.max(this.volume, 0.25);
         }
         if (this.ctx.state === "suspended") this.ctx.resume();
         return this.ctx;
     }
 
     play(name, opts = {}) {
-        if (!this.enabled) return;
+        if (!this.enabled || this.muted) return;
         const ctx = this.context();
         if (!ctx || !this[`_${name}`]) return;
         this[`_${name}`](ctx, ctx.currentTime + (opts.delay || 0), opts);

@@ -29,6 +29,8 @@ export default class HeadLook {
         // Extra nod (rad, + is chin down), e.g. dozing off.
         this.droop = 0;
         this.droopNow = 0;
+        // A nod set fresh every update (rad, + is chin down), e.g. on the music's beat.
+        this.bob = 0;
         this.tmp = {
             head: new THREE.Vector3(), target: new THREE.Vector3(), dir: new THREE.Vector3(), f: new THREE.Vector3(), axis: new THREE.Vector3(),
             qy: new THREE.Quaternion(), qp: new THREE.Quaternion(), q: new THREE.Quaternion(),
@@ -83,7 +85,7 @@ export default class HeadLook {
         }
         this.droopNow += (this.droop - this.droopNow) * Math.min(1, 2 * dt);
         const yaw = this.yaw * this.weight;
-        const pitch = this.pitch * this.weight - this.droopNow;
+        const pitch = this.pitch * this.weight - this.droopNow - this.bob;
         if (Math.abs(yaw) < 1e-4 && Math.abs(pitch) < 1e-4) return;
 
         // Room-space turn: pitch about the figure's left-right axis, then yaw about up.
