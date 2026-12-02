@@ -27,6 +27,41 @@ export default class Preloader extends EventEmitter {
         })
     }
 
+    // "Skip intro": for visitors in a hurry (a recruiter between tabs). It plays the
+    // rest of the intro at four times the speed, so the room still builds itself but
+    // the page is ready in about a second.
+    makeSkipButton() {
+        const i18n = this.experience.i18n;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "skip-intro";
+        btn.innerHTML = `<span></span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 6 6 6-6 6M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        const label = () => { btn.firstChild.textContent = i18n.t("intro.skip"); };
+        label();
+        i18n.on("change", label);
+        btn.addEventListener("click", () => this.skip());
+        document.querySelector(".page").appendChild(btn);
+        this.skipButton = btn;
+    }
+
+    skip() {
+        this.skipRequested = true;
+        this.hideSkip();
+        // Still on the welcome line: finish it now, then straight on.
+        if (this.timeline && this.timeline.progress() < 1) this.timeline.progress(1);
+        if (this.welcomeShown) {
+            this.removeEventListeners();
+            this.playSecondIntro(true);
+        }
+    }
+
+    hideSkip() {
+        const btn = this.skipButton;
+        if (!btn || btn.hidden) return;
+        if (document.activeElement === btn) btn.blur();
+        GSAP.to(btn, { autoAlpha: 0, duration: 0.25, onComplete: () => { btn.hidden = true; } });
+    }
+
     setAssets() {
         convert(document.querySelector(".intro-text"));
         convert(document.querySelector(".hero-main-title"));
@@ -35,6 +70,7 @@ export default class Preloader extends EventEmitter {
         convert(document.querySelector(".second-sub"));
         this.room = this.experience.world.room.actualRoom;
         this.roomChildren = this.experience.world.room.roomChildren;
+        this.makeSkipButton();
     }
     firstIntro() {
         return new Promise((resolve, reject) => {
@@ -46,7 +82,7 @@ export default class Preloader extends EventEmitter {
                 onComplete: () => {
                     document.querySelector(".preloader").classList.add("hidden");
                 }
-            })
+            }).to(this.skipButton, { autoAlpha: 1, duration: 0.4 }, "<0.2")
             if (this.device === "desktop") {
                 this.timeline.to(this.roomChildren.cube.scale, {
                     x: 1.2,
@@ -87,9 +123,10 @@ export default class Preloader extends EventEmitter {
         })
     }
 
-    secondIntro() {
+    secondIntro(fast) {
         return new Promise((resolve, reject) => {
             this.secondTimeline = new GSAP.timeline();
+            if (fast) this.secondTimeline.timeScale(4);
             this.secondTimeline.to(".intro-text .animatedis", {
                 yPercent: 100,
                 stagger: 0.05,
@@ -230,6 +267,13 @@ export default class Preloader extends EventEmitter {
 
     async playIntro() {
         await this.firstIntro();
+        this.welcomeShown = true;
+        // Skip pressed while the welcome line was still coming in.
+        if (this.skipRequested) {
+            this.resources.startVideos();
+            this.playSecondIntro(true);
+            return;
+        }
         // The room is not on screen yet: now fetch the screen and painting videos.
         this.resources.startVideos();
         this.moveFlag = true;
@@ -248,14 +292,15 @@ export default class Preloader extends EventEmitter {
         }, 5000);
     }
 
-    async playSecondIntro() {
-        // Scroll, touch, key and the 5 s timer can all ask; only the first one counts.
+    async playSecondIntro(fast = false) {
+        // Scroll, touch, key, skip and the 5 s timer can all ask; only the first one counts.
         if (this.secondStarted) return;
         this.secondStarted = true;
         clearTimeout(this.autoStart);
+        this.hideSkip();
         this.moveFlag = false;
         this.scaleFlag = true;
-        await this.secondIntro();
+        await this.secondIntro(fast);
         this.scaleFlag = false;
         this.enableControls();
         this.introDone = true;

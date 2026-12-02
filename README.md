@@ -13,7 +13,10 @@ npm run build    # static output in dist/
 ## Where things live
 
 - `data/i18n.js` and `data/portfolio.id.js` - English / Indonesian (EN-ID button by the theme toggle; Indonesian-language browsers start in Indonesian). UI strings and the owner's lines are in i18n.js, the Indonesian portfolio text in portfolio.id.js (same shape as portfolio.js).
-- `Experience/World/Weather.js` - clear, rain or storm (cloud button): rain streaks in a vertex shader, veiled light, rain and thunder sounds, lightning.
+- `data/cases.js` - case studies for the selected work (a dialog, with a shareable `#case-<id>` link). The text (`case` in portfolio.js / portfolio.id.js) only uses facts on record (CV, work history, live sites, public repos); missing details are left out, not guessed.
+- `public/cv/` - the CV as PDF in English and Indonesian, built from the LaTeX CV kept in the job-search repo (`cv_pandu_utomo_full.tex`, `cv_pandu_utomo_full_id.tex`). The download buttons pick the page's language.
+- Day/night follows the time in Jakarta (WIB, night 18:00 to 06:00) unless switched by hand (held for the visit). Weather defaults to auto: Jakarta's current weather from Open-Meteo (a request from the visitor's browser to api.open-meteo.com, no key, every 15 minutes while auto).
+- `Experience/World/Weather.js` - auto, clear, rain or storm (cloud button): rain streaks in a vertex shader, veiled light, rain and thunder sounds, lightning.
 - `data/portfolio.js` - all copy: profile, experience, education, skills, selected work, Roblox worlds, 3D renders, contact.
 - `data/projects.json` - GitHub project catalogue (curated list from the old site).
 - `data/render.js` - turns the data into the four panels (About, Experience, My Work, Contact).

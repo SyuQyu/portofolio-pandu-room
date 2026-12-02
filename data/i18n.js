@@ -31,6 +31,7 @@ const UI = {
         "theme.toggle": "Toggle dark mode",
         "lang.button": "Bahasa Indonesia",
         "lang.short": "ID",
+        "intro.skip": "Skip intro",
 
         "about.code": "Code",
         "about.design": "Design & 3D",
@@ -48,6 +49,16 @@ const UI = {
         "contact.lead": "Build something worth remembering.",
         "contact.text": "Hiring, a freelance build, or a sharp idea that needs both code and craft. The inbox is open and replies are quick.",
         "contact.cta": "Email me",
+        "cv.download": "Download CV (PDF)",
+        "cv.file": "Pandu-Utomo-CV-EN.pdf",
+        "case.open": "Read the case study",
+        "case.close": "Close",
+        "case.role": "Role",
+        "case.when": "When",
+        "case.stack": "Stack",
+        "case.context": "Context",
+        "case.built": "What I did",
+        "case.features": "What's in it",
 
         "renders.next": "Keep scrolling for the next render",
         "renders.last": "Keep scrolling for GitHub projects",
@@ -91,10 +102,12 @@ const UI = {
         "sound.volume": "Volume",
         "sound.sfx": "Room sound effects",
 
+        "weather.auto": "Auto",
         "weather.clear": "Clear",
         "weather.rain": "Rain",
         "weather.storm": "Storm",
         "weather.button": "Weather: {now}. Change to {next}",
+        "weather.buttonAuto": "Weather: auto, as in Jakarta now ({live}). Change to {next}",
     },
     id: {
         "nav.sections": "Bagian",
@@ -117,6 +130,7 @@ const UI = {
         "theme.toggle": "Ganti mode gelap",
         "lang.button": "English",
         "lang.short": "EN",
+        "intro.skip": "Lewati intro",
 
         "about.code": "Kode",
         "about.design": "Desain & 3D",
@@ -134,6 +148,16 @@ const UI = {
         "contact.lead": "Mari bikin sesuatu yang berkesan.",
         "contact.text": "Mau merekrut, butuh bantuan freelance, atau punya ide yang perlu kode sekaligus sentuhan desain? Inbox saya terbuka dan saya cepat membalas.",
         "contact.cta": "Kirim email",
+        "cv.download": "Unduh CV (PDF)",
+        "cv.file": "Pandu-Utomo-CV-ID.pdf",
+        "case.open": "Baca studi kasus",
+        "case.close": "Tutup",
+        "case.role": "Peran",
+        "case.when": "Waktu",
+        "case.stack": "Stack",
+        "case.context": "Konteks",
+        "case.built": "Yang saya kerjakan",
+        "case.features": "Isinya",
 
         "renders.next": "Scroll terus untuk render berikutnya",
         "renders.last": "Scroll terus untuk project GitHub",
@@ -177,10 +201,12 @@ const UI = {
         "sound.volume": "Volume",
         "sound.sfx": "Efek suara ruangan",
 
+        "weather.auto": "Otomatis",
         "weather.clear": "Cerah",
         "weather.rain": "Hujan",
         "weather.storm": "Badai",
         "weather.button": "Cuaca: {now}. Ganti ke {next}",
+        "weather.buttonAuto": "Cuaca: otomatis, sesuai Jakarta sekarang ({live}). Ganti ke {next}",
     },
 };
 

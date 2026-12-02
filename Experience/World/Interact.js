@@ -31,7 +31,7 @@ import KittenRain from "./KittenRain.js";
 // its button is hidden, so the tab order never stops on something you cannot see.
 // The owner's lines (by mood) and every label come from data/i18n.js.
 const HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.6 0 5.8 3.5 4.5 6.9-1.8 4.5-9.3 9.1-9.3 9.1z" fill="currentColor"/></svg>';
-const EXCLUDE = "a, button, input, .section, .jump-nav, .toggle-bar, .mini-view, .render-now, .speech, .preloader:not(.hidden)";
+const EXCLUDE = "a, button, input, .section, .jump-nav, .toggle-bar, .mini-view, .render-now, .speech, .preloader:not(.hidden), .case-dialog, .audio-panel, .skip-intro";
 const COVER_CHECK_MS = 250; // how often to test whether a panel covers a target
 const SCROLL_HIDE = 160; // px of scrolling after which an open bubble closes
 const IDLE_MS = 30000; // quiet this long and the room dozes off

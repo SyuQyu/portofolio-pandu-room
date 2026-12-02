@@ -1,6 +1,7 @@
 import './style.css'
 import renderContent, { swapContent } from './data/render.js'
 import { i18n } from './data/i18n.js'
+import { setupCases } from './data/cases.js'
 import Experience from './Experience/Experience.js'
 
 // The page's own text first (before the intro splits any of it into letters), then the
@@ -12,6 +13,12 @@ setLanguageButton()
 // up the 3D scene: two shorter tasks instead of one long one on a slow phone.
 requestAnimationFrame(() => setTimeout(() => {
     const experience = new Experience(document.querySelector(".experience-canvas"))
+    // Case studies; a shared #case-... link opens once the room has built.
+    const cases = setupCases({ lenis: () => experience.controls && experience.controls.lenis })
+    experience.preloader.once("introdone", () => {
+        cases.openFromHash()
+        window.addEventListener("hashchange", () => cases.openFromHash())
+    })
     // Test hook only; stripped from production builds.
     if (import.meta.env.DEV) {
         window.__experience = experience

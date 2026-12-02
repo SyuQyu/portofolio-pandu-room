@@ -82,27 +82,72 @@ export default {
             summary: "One Integrated Logistic System: pemantauan armada, laporan harian, dispatch, dan status dokumen untuk armada truk tangki.",
             alt: "Dashboard armada OILS: jumlah truk tangki, total trip dan volume, performa loading order, dan status dokumen.",
             note: "Sistem klien, tidak ditautkan ke publik.",
+            case: {
+                context: "Patra Logistik, anak perusahaan logistik PT Pertamina (Persero), mengoperasikan armada truk tangki BBM. OILS (One Integrated Logistic System) adalah dashboard admin untuk data operasional internalnya: pemantauan armada, laporan harian, dispatch, dan status dokumen.",
+                role: "Frontend Developer, freelance lewat PT Implementasi Teknologi Indonesia",
+                when: "Nov 2025 sampai Feb 2026",
+                built: [
+                    "Merancang dan membangun dashboard admin dengan Next.js dan Tailwind CSS.",
+                    "Merilis 15+ endpoint REST yang masing-masing diuji di Postman, lalu menghubungkan modul-modul dashboard ke endpoint itu.",
+                    "Membuat antarmuka yang responsif untuk staf operasional di desktop, tablet, dan HP.",
+                    "Bekerja dalam tim tiga orang dengan alur merge request di GitLab.",
+                ],
+            },
         },
         {
             client: "Situs perusahaan",
             summary: "Sewa alat berat dan pendukung konstruksi: situs perusahaan dua bahasa dengan mode gelap.",
             alt: "Beranda PT Mitra Kawan Bersama dengan hero ekskavator dan truk.",
+            case: {
+                context: "PT Mitra Kawan Bersama menyewakan alat berat dan mendukung pekerjaan konstruksi. Situs perusahaannya memperkenalkan layanan mereka dan mengajak pengunjung untuk konsultasi.",
+                features: [
+                    "Versi Bahasa Indonesia dan Inggris, bisa diganti dari header.",
+                    "Mode gelap.",
+                    "Ajakan konsultasi di halaman beranda.",
+                ],
+            },
         },
         {
             client: "Situs korporat",
             summary: "Otoritas global wisata halal: rating, riset pasar, dan akreditasi destinasi.",
             alt: "Beranda CrescentRating dengan hero biru tua dan angka ukuran pasar.",
+            case: {
+                context: "CrescentRating adalah otoritas global wisata halal: rating, riset pasar, dan akreditasi destinasi. Perusahaan ini memindahkan website korporatnya ke versi baru.",
+                when: "Sep 2024 sampai sekarang",
+                built: [
+                    "Mengubah desain dari tim UI/UX jadi halaman-halaman situs baru.",
+                    "Memindahkan halaman situs lama ke versi baru dan menghubungkannya ke backend.",
+                    "Memperbaiki bug front-end dan back-end supaya situs baru tetap stabil.",
+                    "Mempresentasikan progres dan hasil kerja ke tim.",
+                ],
+            },
         },
         {
             client: "Tool internal",
             summary: "Penjadwalan meeting untuk staf, manajer, dan HR: masuk pakai ID karyawan, lalu pesan dan lihat jadwal meeting.",
             alt: "Kartu masuk HR Scheduler dengan pilihan Staff & Managers / HR Access.",
             note: "Tool internal, tidak ditautkan ke publik.",
+            case: {
+                context: "Tool internal untuk memesan jadwal meeting antara staf, manajer, dan HR.",
+                features: [
+                    "Masuk dengan ID karyawan.",
+                    "Akses terpisah untuk staf dan manajer, dan untuk HR.",
+                    "Memesan meeting dan melihat jadwal yang sudah dipesan.",
+                ],
+            },
         },
         {
             client: "Situs perusahaan",
             summary: "Profil perusahaan untuk kontraktor mekanikal, elektrikal, plumbing, dan VAC.",
             alt: "Beranda PT Mega Nusa Indonesia di atas foto proyek.",
+            case: {
+                context: "PT Mega Nusa Indonesia adalah kontraktor mekanikal, elektrikal, plumbing, dan VAC. Ini situs profil perusahaannya, dalam Bahasa Indonesia.",
+                features: [
+                    "Halaman layanan, proyek yang sudah selesai, profil perusahaan, dan kontak.",
+                    "Penjelasan layanan seperti instalasi mekanikal dan inspeksi pemasangan.",
+                    "Kode sumbernya terbuka di GitHub.",
+                ],
+            },
         },
     ],
     renders: [

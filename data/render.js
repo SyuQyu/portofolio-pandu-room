@@ -7,6 +7,10 @@ const esc = (s = "") =>
 const ext = (href, label, cls = "text-link") =>
     `<a class="${cls}" href="${esc(href)}"${href.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${esc(label)}</a>`;
 
+// The CV in the page's language (public/cv/, built from the LaTeX CV in both languages).
+const DOWNLOAD = '<svg class="cta-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const cvLink = (T) => `<a class="cta cta-ghost" href="/cv/${esc(T("cv.file"))}" download="${esc(T("cv.file"))}"><span>${esc(T("cv.download"))}</span>${DOWNLOAD}</a>`;
+
 const chips = (items) => `<ul class="chips">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
 
 const initials = (name) => name.replace(/^PT\.?\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -20,6 +24,7 @@ function about(d, T) {
         <dl class="facts">
             ${profile.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
         </dl>
+        <p class="cta-row">${cvLink(T)}</p>
         <h3 class="section-heading">${esc(T("about.code"))}</h3>
         ${chips(skills.code)}
         <h3 class="section-heading">${esc(T("about.design"))}</h3>
@@ -82,6 +87,7 @@ function projectsSection(d, T) {
                 <h3 class="card-title">${esc(w.name)}</h3>
                 <p class="section-text">${esc(w.summary)}</p>
                 <p class="card-links">
+                    ${w.case ? `<button class="text-link case-open" type="button" data-case="${esc(w.id)}">${esc(T("case.open"))}</button>` : ""}
                     ${w.live ? ext(w.live, T("work.visit")) : ""}
                     ${w.source ? ext(w.source, T("link.Source")) : ""}
                     ${w.note ? `<span class="card-note">${esc(w.note)}</span>` : ""}
@@ -154,7 +160,10 @@ function contactSection(d, T) {
     return `
         <p class="section-lead">${esc(T("contact.lead"))}</p>
         <p class="section-text">${esc(T("contact.text"))}</p>
-        <a class="cta" href="mailto:pandu.utomo.2002@gmail.com"><span>${esc(T("contact.cta"))}</span><svg class="cta-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <p class="cta-row">
+            <a class="cta" href="mailto:pandu.utomo.2002@gmail.com"><span>${esc(T("contact.cta"))}</span><svg class="cta-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            ${cvLink(T)}
+        </p>
         <dl class="facts contact-list">
             ${contact
                 .map((c) => `<div><dt>${esc(c.label)}</dt><dd>${c.href ? ext(c.href, c.value) : esc(c.value)}</dd></div>`)
@@ -178,7 +187,7 @@ export default function renderContent(lang = i18n.lang) {
 // its text (and translated attributes) into the live elements one for one, so every
 // element the scroll animations hold on to stays where it is. If the two ever differ in
 // shape, the panel is simply replaced.
-const ATTRS = ["alt", "aria-label", "title", "data-title", "data-kind"];
+const ATTRS = ["alt", "aria-label", "title", "data-title", "data-kind", "href", "download"];
 export function swapContent(lang) {
     const d = content(lang);
     const T = i18n.table(lang);

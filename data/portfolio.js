@@ -148,40 +148,91 @@ export const skills = {
     soft: ["Public Speaking", "Leadership", "Teamwork"],
 };
 
+// Each shipped project opens a case study (data/cases.js). Everything in `case` comes
+// from the work history and CV above, the live sites or their public repos; where a
+// detail is not on record (a role, a stack, results) it is left out rather than guessed.
+// `built` lists what I did; `features` what the product has, where my part in it is not
+// on record yet.
 export const selectedWork = [
     {
+        id: "oils",
         name: "OILS — Fleet Management",
         client: "Pertamina Patra Logistik",
         summary: "One Integrated Logistic System: fleet monitoring, daily reports, dispatch and document status for a tanker fleet.",
         image: "/image/work/oils-patra-logistik.webp",
         alt: "OILS fleet dashboard: tanker counts, trip and volume totals, loading-order performance and document status.",
         note: "Client system, not linked publicly.",
+        case: {
+            context: "Patra Logistik, a logistics subsidiary of PT Pertamina (Persero), runs a fleet of fuel tankers. OILS (One Integrated Logistic System) is the admin dashboard for its internal operational data: fleet monitoring, daily reports, dispatch and document status.",
+            role: "Frontend Developer, freelance through PT Implementasi Teknologi Indonesia",
+            when: "Nov 2025 to Feb 2026",
+            stack: ["Next.js", "React", "Tailwind CSS", "REST APIs", "Postman", "GitLab"],
+            built: [
+                "Designed and built the admin dashboard in Next.js and Tailwind CSS.",
+                "Shipped 15+ REST endpoints, each checked in Postman, and connected the dashboard's modules to them.",
+                "Made the interface responsive for operational staff on desktop, tablet and mobile.",
+                "Worked in a team of three on a GitLab merge-request workflow.",
+            ],
+        },
     },
     {
+        id: "mitra-kawan-bersama",
         name: "PT Mitra Kawan Bersama",
         client: "Company site",
         summary: "Heavy equipment rental and construction support: bilingual company site with a dark mode.",
         image: "/image/work/mitra-kawan-bersama.webp",
         alt: "PT Mitra Kawan Bersama home page with an excavator and truck hero.",
         live: "https://www.mitrakawanbersama.com/",
+        case: {
+            context: "PT Mitra Kawan Bersama rents out heavy equipment and supports construction work. Its company site presents the services and invites visitors to ask for a consultation.",
+            stack: ["Next.js"],
+            features: [
+                "Indonesian and English versions, switched from the header.",
+                "A dark mode.",
+                "A consultation call to action on the home page.",
+            ],
+        },
     },
     {
+        id: "crescentrating",
         name: "CrescentRating",
         client: "Corporate site",
         summary: "The global halal travel authority: ratings, market intelligence and destination accreditation.",
         image: "/image/work/crescentrating.webp",
         alt: "CrescentRating home page with a navy hero and market-size figures.",
         live: "https://crescentrating.com/",
+        case: {
+            context: "CrescentRating is the global authority on halal travel: ratings, market intelligence and destination accreditation. The company moved its corporate website to a new build.",
+            role: "Fullstack Web Developer",
+            when: "Sep 2024 to present",
+            stack: ["React", "TypeScript", "Tailwind CSS", "shadcn/ui"],
+            built: [
+                "Turned the UI/UX team's designs into the new site's pages.",
+                "Moved the old site's pages over to the new build and connected them to the backend.",
+                "Fixed front-end and back-end bugs to keep the new site stable.",
+                "Presented progress and deliverables to the team.",
+            ],
+        },
     },
     {
+        id: "hr-scheduler",
         name: "HR Scheduler",
         client: "Internal tool",
         summary: "Meeting scheduling for staff, managers and HR: employee ID sign-in, then book and view meetings.",
         image: "/image/work/hr-scheduler.webp",
         alt: "HR Scheduler sign-in card with a Staff & Managers / HR Access toggle.",
         note: "Internal tool, not linked publicly.",
+        case: {
+            context: "An internal tool for booking meetings between staff, managers and HR.",
+            features: [
+                "Sign-in with an employee ID.",
+                "Separate access for staff and managers, and for HR.",
+                "Booking meetings and seeing the ones already booked.",
+            ],
+        },
     },
     {
+        id: "mega-nusa-indonesia",
         name: "PT Mega Nusa Indonesia",
         client: "Company site",
         summary: "Company profile for a mechanical, electrical, plumbing and VAC contractor.",
@@ -189,6 +240,15 @@ export const selectedWork = [
         alt: "PT Mega Nusa Indonesia home page above a site photograph.",
         live: "https://company-profile-mni.vercel.app/",
         source: "https://github.com/SyuQyu/company-profile-mni",
+        case: {
+            context: "PT Mega Nusa Indonesia is a mechanical, electrical, plumbing and VAC contractor. This is its company profile site, in Indonesian.",
+            stack: ["Next.js 13", "React 18", "TypeScript", "Tailwind CSS"],
+            features: [
+                "Pages for its services, completed projects, company profile and contact.",
+                "Service write-ups such as mechanical installation and installation inspection.",
+                "Source code public on GitHub.",
+            ],
+        },
     },
 ];
 

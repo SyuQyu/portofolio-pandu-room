@@ -3,8 +3,12 @@ import GSAP from "gsap";
 import { frameSlot } from "../Utils/RenderScheduler.js";
 import { toFloor } from "./FloorPlan.js";
 
-// Weather around the room: clear, rain or storm, picked with the cloud button next to
-// the theme toggle (remembered on this device).
+// Weather around the room, picked with the cloud button next to the theme toggle
+// (remembered on this device): auto, clear, rain or storm.
+//
+//   auto   the weather in Jakarta right now (Open-Meteo, free and without a key; asked
+//          again every 15 minutes while auto is on). The default. If it cannot be
+//          reached, it stays clear.
 //
 //   rain   streaks falling all around the room (never inside it: it has no roof),
 //          the sun veiled and the light greyer (Environment), a grey sky in the window
@@ -18,8 +22,13 @@ import { toFloor } from "./FloorPlan.js";
 // The rain is one LineSegments mesh: each drop is a short streak whose fall is worked
 // out in the vertex shader from a time uniform, so nothing is updated per drop on the
 // CPU. Time advances on the scheduler's 30 Hz slots, the frames the videos refresh on.
-const STATES = ["clear", "rain", "storm"];
+const STATES = ["auto", "clear", "rain", "storm"];
 const KEY = "room-weather";
+const LIVE_URL = "https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=weather_code&timezone=Asia%2FJakarta";
+const LIVE_EVERY = 15 * 60 * 1000;
+// WMO weather codes: drizzle, rain and showers are rain; thunderstorms are a storm;
+// everything else (clear, cloudy, fog) is clear here.
+const fromCode = (code) => (code >= 95 ? "storm" : (code >= 51 && code <= 67) || (code >= 80 && code <= 86) || (code >= 71 && code <= 77) ? "rain" : "clear");
 const AMOUNT = { clear: 0, rain: 0.55, storm: 1 };
 const TOP = 6.5; // room space: where drops start
 const BOTTOM = -0.5; // the ground the room stands on
@@ -46,7 +55,8 @@ export default class Weather {
             uColor: { value: new THREE.Color("#dfe7f5") },
             uOpacity: { value: 0.5 },
         };
-        this.state = "clear";
+        this.state = "auto";
+        this.live = "clear";
         try {
             const saved = localStorage.getItem(KEY);
             if (STATES.includes(saved)) this.state = saved;
@@ -60,6 +70,32 @@ export default class Weather {
             this.ready = true;
             this.set(this.state, true);
         });
+    }
+
+    // What it is doing in the room: the chosen weather, or Jakarta's under auto.
+    effective() {
+        return this.state === "auto" ? this.live : this.state;
+    }
+
+    // Ask Open-Meteo for Jakarta's weather now; again every 15 minutes while auto.
+    async fetchLive() {
+        clearTimeout(this.liveTimer);
+        if (this.state !== "auto") return;
+        try {
+            const res = await fetch(LIVE_URL, { cache: "no-store" });
+            const data = await res.json();
+            const code = data && data.current && data.current.weather_code;
+            if (typeof code === "number" && this.state === "auto") {
+                const live = fromCode(code);
+                const changed = live !== this.live;
+                this.live = live;
+                if (changed) this.apply(false);
+                else this.sync();
+            }
+        } catch (e) {
+            // Offline or blocked: stay as it is.
+        }
+        if (this.state === "auto") this.liveTimer = setTimeout(() => this.fetchLive(), LIVE_EVERY);
     }
 
     makeRain() {
@@ -146,18 +182,19 @@ export default class Weather {
     }
 
     label(state) {
-        const i18n = this.experience.i18n;
-        return i18n ? i18n.t(`weather.${state}`) : { clear: "Clear", rain: "Rain", storm: "Storm" }[state];
+        return this.experience.i18n.t(`weather.${state}`);
     }
 
     sync() {
         if (!this.button) return;
         const next = STATES[(STATES.indexOf(this.state) + 1) % STATES.length];
-        this.button.innerHTML = ICONS[this.state];
+        const auto = this.state === "auto";
+        // Under auto: the live weather's icon, with a small "A".
+        this.button.innerHTML = ICONS[this.effective()] + (auto ? '<span class="weather-auto" aria-hidden="true">A</span>' : "");
         const i18n = this.experience.i18n;
-        const text = i18n
-            ? i18n.t("weather.button", { now: this.label(this.state), next: this.label(next) })
-            : `Weather: ${this.label(this.state)}. Change to ${this.label(next)}`;
+        const text = auto
+            ? i18n.t("weather.buttonAuto", { live: this.label(this.live), next: this.label(next) })
+            : i18n.t("weather.button", { now: this.label(this.state), next: this.label(next) });
         this.button.setAttribute("aria-label", text);
         this.button.title = text;
     }
@@ -167,6 +204,16 @@ export default class Weather {
         try { localStorage.setItem(KEY, state); } catch (e) { /* storage blocked */ }
         this.sync();
         if (!this.ready) return;
+        if (state === "auto") this.fetchLive();
+        else clearTimeout(this.liveTimer);
+        this.apply(immediate);
+    }
+
+    // Bring the room to the effective weather.
+    apply(immediate = false) {
+        this.sync();
+        if (!this.ready) return;
+        const state = this.effective();
         const amount = AMOUNT[state];
         const duration = immediate ? 0 : 1.6;
         const env = this.world.environment;

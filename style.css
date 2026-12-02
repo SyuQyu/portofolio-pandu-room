@@ -1305,6 +1305,23 @@ body.laser-on { cursor: none; }
 .sound-icon { display: grid; }
 /* EN / ID: the same round button, with the other language's code in it. */
 .lang-button { font-family: var(--font-display); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
+/* Weather on auto (live Jakarta weather): a small "A" on the button. */
+.weather-auto {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-background);
+  background-color: var(--color-text);
+  border-radius: 50%;
+}
 /* While the radio plays: three dancing bars instead of the speaker. */
 .sound-eq { display: none; align-items: flex-end; gap: 2px; height: 14px; }
 .sound-eq i { display: block; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: eq 0.9s var(--ease-out) infinite alternate; }
@@ -1395,6 +1412,101 @@ body.laser-on { cursor: none; }
   .sound-eq i, .speech-notes span { animation: none; opacity: 1; }
 }
 
+/* Skip intro (Preloader.js): bottom centre of the welcome screen, gone once the room
+   builds. Hidden by GSAP (autoAlpha) until the welcome line comes in. */
+.skip-intro {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 9999999;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 10px 18px;
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: color-mix(in srgb, var(--color-background) 88%, transparent);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% 0;
+  transition: background-color 0.2s var(--ease-out);
+}
+.skip-intro:hover { background-color: var(--color-background); }
+.skip-intro:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
+.skip-intro[hidden] { display: none; }
+
+/* Case studies (data/cases.js): a dialog over the page. */
+.case-open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.case-dialog {
+  /* The page's reset clears margins; a modal dialog centres on margin: auto. */
+  margin: auto;
+  width: min(760px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--color-text) 70%, transparent);
+  overflow: hidden;
+}
+.case-dialog::backdrop { background-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.case-dialog[open] { animation: case-in 0.32s var(--ease-out) both; }
+@keyframes case-in {
+  from { opacity: 0; translate: 0 16px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.case-inner { position: relative; max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
+.case-image { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.case-body { padding: 28px 32px 32px; }
+.case-title {
+  margin: 4px 0 12px;
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-size: clamp(24px, 3.2vw, 34px);
+  line-height: 1.1;
+}
+.case-body .section-heading { margin-top: 28px; }
+.case-facts { margin-top: 24px; }
+.case-facts .chips { margin: 0; }
+.case-body .card-links { margin-top: 28px; }
+.case-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.case-close:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .case-body { padding: 22px 20px 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-dialog[open] { animation: none; }
+}
+
 /* Inline index at the top of the long Work panel. */
 .work-index {
   display: grid;
@@ -1456,6 +1568,16 @@ body.laser-on { cursor: none; }
 .cta-arrow { fill: none; transition: translate var(--t-state) var(--ease-out); }
 .cta:hover .cta-arrow, .cta:focus-visible .cta-arrow { translate: 4px 0; }
 .cta:focus-visible { outline-offset: 4px; border-radius: 999px; }
+/* A row of calls to action; the CV is the quiet one next to the main action. */
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.cta-row .cta { margin-top: 0; }
+.cta-ghost {
+  color: var(--color-text);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-text);
+}
+.cta-ghost .cta-arrow { transition: translate var(--t-state) var(--ease-out); }
+.cta-ghost:hover .cta-arrow, .cta-ghost:focus-visible .cta-arrow { translate: 0 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .jump-num, .jump-num::before, .jump-label, .jump-sublink::before, .jump-tip,
