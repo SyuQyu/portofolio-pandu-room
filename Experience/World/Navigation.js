@@ -127,6 +127,19 @@ export default class Navigation {
         const raw = this.targetFor(key);
         if (raw === null) return;
         const y = GSAP.utils.clamp(0, this.maxScroll(), raw);
+        // Clicked again while the curtain is up: never a second curtain on top of the
+        // first. While it is still closing, it just lands somewhere else (the words on
+        // it change too); once it has landed and is opening, the latest click waits
+        // for it to finish.
+        if (this.veiling) {
+            if (!this.landed) {
+                this.veilTarget = { key, y };
+                this.setVeilWords(key);
+            } else {
+                this.queued = key;
+            }
+            return;
+        }
         const from = this.scrollY();
         const distance = Math.abs(y - from);
         this.cancel();
@@ -144,7 +157,7 @@ export default class Navigation {
         }
 
         if (distance > window.innerHeight * 1.2) {
-            this.curtain(key, y, y > from ? 1 : -1, done);
+            this.curtain(key, y, y > from ? 1 : -1);
             return;
         }
 
@@ -162,7 +175,8 @@ export default class Navigation {
 
     // Close the curtain in the direction of travel, land with everything already in
     // place, open it the same way. ~1.3 s in all, and nothing races past underneath.
-    curtain(key, y, dir, done) {
+    // The section number, name and colour on the curtain.
+    setVeilWords(key) {
         const link = this.links.get(key);
         const label = link.querySelector(".jump-label") || link.querySelector(".jump-tip");
         // Work's parts carry their section's number.
@@ -172,6 +186,13 @@ export default class Navigation {
         const accent = (link.getAttribute("style") || "").match(/--accent:\s*([^;]+)/) ||
             (link.closest(".jump-sub") && link.closest(".jump-sub").getAttribute("style").match(/--accent:\s*([^;]+)/));
         this.veil.style.setProperty("--accent", accent ? accent[1] : "var(--color-text)");
+    }
+
+    curtain(key, y, dir) {
+        this.setVeilWords(key);
+        this.veilTarget = { key, y };
+        this.landed = false;
+        this.queued = null;
 
         const shut = "inset(0% 0% 0% 0%)";
         const below = "inset(100% 0% 0% 0%)";
@@ -182,14 +203,22 @@ export default class Navigation {
         this.tween = GSAP.timeline({
             onComplete: () => {
                 this.veiling = false;
-                done();
+                this.tween = null;
+                this.focusTarget(this.veilTarget.key);
+                // A click that came in while it was opening.
+                const next = this.queued;
+                this.queued = null;
+                if (next && next !== this.veilTarget.key) this.jumpTo(next);
             },
         })
             .set(this.veil, { visibility: "visible", clipPath: dir > 0 ? below : above })
             .set(words, { opacity: 0, y: 14 * dir })
             .to(this.veil, { clipPath: shut, duration: 0.5, ease: "power3.inOut" })
             .to(words, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out", stagger: 0.05 }, "-=0.22")
-            .call(() => this.land(y))
+            .call(() => {
+                this.landed = true;
+                this.land(this.veilTarget.y);
+            })
             // Hold for the room to settle and a frame or two to render behind the curtain.
             .to({}, { duration: 0.2 })
             .to(words, { opacity: 0, y: -10 * dir, duration: 0.25, ease: "power2.in" })
