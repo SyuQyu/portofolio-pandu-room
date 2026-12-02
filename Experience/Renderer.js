@@ -1,6 +1,26 @@
 import Experience from "./Experience.js"
 import * as THREE from "three"
 
+// Let the page breathe (input, paint) before the next piece of work.
+const yieldTask = () =>
+    globalThis.scheduler && globalThis.scheduler.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0));
+
+const MAP_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap", "alphaMap", "bumpMap", "lightMap"];
+// Still textures used by an object's materials (videos and canvases upload per frame).
+function texturesOf(object) {
+    const out = new Set();
+    object.traverse((o) => {
+        if (!o.material) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+            MAP_SLOTS.forEach((slot) => {
+                const t = m[slot];
+                if (t && t.isTexture && !t.isVideoTexture && !t.isCanvasTexture && t.image) out.add(t);
+            });
+        });
+    });
+    return out;
+}
+
 export default class Renderer {
     constructor() {
         this.experience = new Experience();
@@ -18,15 +38,45 @@ export default class Renderer {
         this.setRenderer();
     }
 
-    // Compile every shader `object` needs, with `scene`'s lights, without blocking the
-    // page: the driver compiles in parallel (KHR_parallel_shader_compile) and this
-    // resolves once all of them are ready, so the first frame that draws them is cheap.
+    // Get `object` ready to draw (shaders compiled with `scene`'s lights, textures on
+    // the GPU) without blocking the page, so the first frame that draws it is cheap.
+    //
+    // Where the driver compiles in parallel (KHR_parallel_shader_compile) everything is
+    // handed over at once and this waits until it is ready. Where it cannot (many
+    // phones, software GL), compiling is synchronous: then it goes one material at a
+    // time, and one texture upload at a time, yielding to the page in between, so the
+    // work is spread over many short tasks instead of one long freeze.
+    //
     // Pass `hold` to keep frames from drawing meanwhile (the whole scene, before the
     // intro); objects compiled before they are added to the scene need no hold.
     async precompile(object = this.scene, { hold = false } = {}) {
         if (hold) this.compiling++;
+        const camera = this.camera.orthographicCamera;
         try {
-            await this.renderer.compileAsync(object, this.camera.orthographicCamera, this.scene);
+            // Building each program's shader source is real work on the main thread
+            // too, so even with parallel compiling it goes a few materials at a time.
+            const parallel = this.renderer.extensions.has("KHR_parallel_shader_compile");
+            const seen = new Set();
+            const meshes = [];
+            object.traverseVisible((o) => { if (o.material) meshes.push(o); });
+            let budget = performance.now();
+            for (const mesh of meshes) {
+                const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                if (materials.every((m) => seen.has(m))) continue;
+                materials.forEach((m) => seen.add(m));
+                this.renderer.compile(mesh, camera, this.scene);
+                if (!parallel || performance.now() - budget > 12) {
+                    await yieldTask();
+                    budget = performance.now();
+                }
+            }
+            // Wait until every program has linked (immediate where it was synchronous).
+            if (parallel) await this.renderer.compileAsync(object, camera, this.scene);
+            // Upload the textures, one per task.
+            for (const texture of texturesOf(object)) {
+                this.renderer.initTexture(texture);
+                await yieldTask();
+            }
         } catch (e) {
             // Worst case the first frame compiles them, as it always used to.
             console.warn(e);

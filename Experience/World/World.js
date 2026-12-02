@@ -19,9 +19,18 @@ export default class World extends EventEmitter{
         this.theme = this.experience.theme;
 
         this.resources.on("ready", async () => {
+            // Built in steps, each its own task, so the page never freezes for the
+            // whole build at once (on a phone it is over a second); frames are held
+            // until it is all there.
+            const renderer = this.experience.renderer;
+            renderer.compiling++;
+            const breathe = () => new Promise((r) => setTimeout(r, 0));
             this.environment = new Environment();
+            await breathe();
             this.floor = new Floor();
+            await breathe();
             this.room = new Room();
+            await breathe();
             // Every standard material shares the environment's reflection level.
             this.environment.collectMaterials(this.scene);
             // The room's inhabitants (cat, owner, birds), his browser and the click
@@ -36,7 +45,8 @@ export default class World extends EventEmitter{
             else preloader.once("introdone", spawn);
             // Every shader of the room compiles in the background before its first frame,
             // instead of all at once inside that frame.
-            await this.experience.renderer.precompile(this.scene, { hold: true });
+            await renderer.precompile(this.scene);
+            renderer.compiling--;
             this.experience.requestRender();
             this.emit("worldready");
         });

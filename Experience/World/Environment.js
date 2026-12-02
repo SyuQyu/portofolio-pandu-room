@@ -3,9 +3,9 @@ import * as THREE from "three"
 import GSAP from 'gsap';
 
 /*
- * Lighting rig: one key that casts shadows, one sky/ground fill, and a tiny
- * gradient environment for reflections. Day and night are two presets of the
- * same three things, tweened into each other.
+ * Lighting rig: one key that casts shadows, one sky/ground fill, and the soft
+ * glow of a sky gradient (a second hemisphere light, see setEnvironmentLight).
+ * Day and night are two presets of the same three things, tweened into each other.
  *
  *   day   - low warm sun from the front-left, cool sky fill, warm bounce from
  *           the ground. The warm/cool split is what gives the pastel materials
@@ -50,7 +50,7 @@ export default class Environment {
 
         this.setKeyLight(start);
         this.setFill(start);
-        this.setEnvironmentMap();
+        this.setEnvironmentLight();
     }
 
     setKeyLight(preset) {
@@ -74,43 +74,16 @@ export default class Environment {
         this.scene.add(this.ambientLight);
     }
 
-    // A 3-stop sky/horizon/ground gradient, prefiltered once. It gives metal
-    // (window frame, shelf, lamp) something to reflect instead of rendering black.
-    setEnvironmentMap() {
-        const geometry = new THREE.SphereGeometry(10, 32, 16);
-        const material = new THREE.ShaderMaterial({
-            side: THREE.BackSide,
-            depthWrite: false,
-            uniforms: {
-                top: { value: new THREE.Color("#c9d6f6") },
-                horizon: { value: new THREE.Color("#fbf3e6") },
-                bottom: { value: new THREE.Color("#b7a99a") },
-            },
-            vertexShader: `
-                varying vec3 vDir;
-                void main() {
-                    vDir = normalize(position);
-                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                }`,
-            fragmentShader: `
-                uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom;
-                varying vec3 vDir;
-                void main() {
-                    float h = vDir.y;
-                    vec3 c = h > 0.0 ? mix(horizon, top, smoothstep(0.0, 0.7, h))
-                                     : mix(horizon, bottom, smoothstep(0.0, 0.35, -h));
-                    gl_FragColor = vec4(c, 1.0);
-                }`,
-        });
-        const envScene = new THREE.Scene();
-        envScene.add(new THREE.Mesh(geometry, material));
-
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.envMap = pmrem.fromScene(envScene, 0.02).texture;
-        pmrem.dispose();
-        geometry.dispose();
-        material.dispose();
-        this.scene.environment = this.envMap;
+    // The sky/horizon/ground glow that fills the room's shadows. It used to be a
+    // gradient environment map (PMREM), but making one costs several shader compiles
+    // and cube renders on the first load (over a second on a phone). Its contribution
+    // was almost all diffuse light, which a second hemisphere light reproduces: sky and
+    // ground are the gradient's cosine-weighted averages over the upper and lower half
+    // (top #c9d6f6, horizon #fbf3e6, bottom #b7a99a), and image-based light is pi times
+    // its level, so the light's intensity is pi x the old map level.
+    setEnvironmentLight() {
+        this.envLight = new THREE.HemisphereLight("#d0daf4", "#b9ac9d", Math.PI * this.envLevel.value);
+        this.scene.add(this.envLight);
     }
 
     // Called by World once the room and floor exist.
@@ -129,9 +102,7 @@ export default class Environment {
 
     applyEnvLevel() {
         const v = this.envLevel.value;
-        // Materials lit by scene.environment take the scene's level (three r163+);
-        // the per-material value only counts for a material with its own envMap.
-        this.scene.environmentIntensity = v;
+        if (this.envLight) this.envLight.intensity = Math.PI * v;
         for (let i = 0; i < this.materials.length; i++) {
             this.materials[i].envMapIntensity = v;
         }
