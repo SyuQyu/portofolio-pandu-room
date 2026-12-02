@@ -6,7 +6,7 @@ export default class Sizes extends EventEmitter {
         this.width = window.innerWidth;
         this.height = window.innerHeight;
         this.aspect = this.width / this.height;
-        this.pixelRatio = Math.min(window.devicePixelRatio, 2);
+        this.pixelRatio = Math.min(window.devicePixelRatio, this.width <= 968 ? 1.5 : 2); // phones: 1.5 is plenty for a 3D scene and far cheaper to fill
 
         this.frustrum = 8;
         //NOTE DEFAULT VALUE
@@ -22,7 +22,7 @@ export default class Sizes extends EventEmitter {
             this.width = window.innerWidth;
             this.height = window.innerHeight;
             this.aspect = this.width / this.height;
-            this.pixelRatio = Math.min(window.devicePixelRatio, 2);
+            this.pixelRatio = Math.min(window.devicePixelRatio, this.width <= 968 ? 1.5 : 2); // phones: 1.5 is plenty for a 3D scene and far cheaper to fill
             this.emit("resize");
 
             if(this.width <= 968 && this.device !=="mobile") {

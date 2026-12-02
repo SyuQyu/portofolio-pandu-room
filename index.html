@@ -13,7 +13,10 @@
        Only the axes used: Hubot at 125% width, 600-800; Mona 400-700. Latin subset ~88 KB. -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@125,600..800&family=Mona+Sans:wght@400..700&display=swap" />
+  <!-- Fonts load without blocking the first paint (system fonts until they arrive). -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@125,600..800&family=Mona+Sans:wght@400..700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@125,600..800&family=Mona+Sans:wght@400..700&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@125,600..800&family=Mona+Sans:wght@400..700&display=swap" /></noscript>
 </head>
 
 <body class="light-theme">

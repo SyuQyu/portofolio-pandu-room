@@ -29,15 +29,16 @@ export default class World extends EventEmitter{
             this.room = new Room();
             // Every standard material shares the environment's reflection level.
             this.environment.collectMaterials(this.scene);
-            // Loads on its own after the room, so it does not hold up the preloader.
-            this.cat = new Cat();
-            this.guy = new Guy();
-            this.birds = new Birds();
-            // The left monitor turns into his browser while he sits at the desk.
-            const screen = this.room.roomChildren.pc && this.room.roomChildren.pc.children[2];
-            if (screen) this.pcScreen = new PcScreen(this.experience, screen);
-            // Click the cat or the owner.
-            this.interact = new Interact(this);
+            // The room's inhabitants (cat, owner, birds), his browser and the click
+            // handling come in once the intro has built the room and the browser is idle:
+            // their models, decoding and shaders stay out of the first load.
+            const preloader = this.experience.preloader;
+            const spawn = () => {
+                const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+                idle(() => this.spawnActors(), { timeout: 1500 });
+            };
+            if (preloader.introDone) spawn();
+            else preloader.once("introdone", spawn);
             // this.controls = new Controls();
             this.emit("worldready");
         });
@@ -46,6 +47,18 @@ export default class World extends EventEmitter{
             this.switchTheme(theme);
         })
     }
+    spawnActors() {
+        if (this.cat) return;
+        this.cat = new Cat();
+        this.guy = new Guy();
+        this.birds = new Birds();
+        // The left monitor turns into his browser while he sits at the desk.
+        const screen = this.room.roomChildren.pc && this.room.roomChildren.pc.children[2];
+        if (screen) this.pcScreen = new PcScreen(this.experience, screen);
+        // Click the cat or the owner.
+        this.interact = new Interact(this);
+    }
+
     switchTheme(theme) {
         if(this.environment) {
             this.environment.switchTheme(theme);

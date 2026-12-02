@@ -56,7 +56,9 @@ export default class Environment {
     setKeyLight(preset) {
         this.sunLight = new THREE.DirectionalLight(preset.key.color, preset.key.intensity);
         this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(2048, 2048);
+        // Phones: a 1024 shadow map (a quarter of the fill), the room is small on screen.
+        const shadowSize = window.innerWidth <= 968 ? 1024 : 2048;
+        this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
         this.sunLight.shadow.bias = -0.0004;
         this.sunLight.shadow.normalBias = 0.04;
         this.scene.add(this.sunLight);
