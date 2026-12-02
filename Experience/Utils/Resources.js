@@ -34,7 +34,6 @@ export default class Resources extends EventEmitter {
             if (asset.type === "glbModel") {
                 this.loadingModel = true;
                 this.loaders.gltfLoader.load(asset.path, (file) => {
-                    this.startVideos();
                     this.singleAssetLoad(asset, file);
                 })
             } else if (asset.type === "videoTexture") {
@@ -57,11 +56,11 @@ export default class Resources extends EventEmitter {
                 this.singleAssetLoad(asset, this.videoTexture[asset.name]);
             }
         }
-        if (!this.loadingModel) this.startVideos();
+
     }
 
     // The videos (~4.8 MB) only appear once the furniture pops in, so they start
-    // downloading after the model instead of splitting its bandwidth.
+    // downloading when the welcome screen is up (Preloader), not during the first load.
     startVideos() {
         Object.values(this.video).forEach((video) => {
             if (video.src) return;

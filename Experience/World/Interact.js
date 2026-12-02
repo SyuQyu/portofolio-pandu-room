@@ -10,6 +10,12 @@ import * as THREE from "three";
 // than the models, so they are easy to hit, and far cheaper to test than skinned
 // meshes). Clicks on the page itself (links, buttons, the panels, the rail) are left
 // alone. The bubbles are HTML pinned over the heads every frame, so the text is crisp.
+//
+// Keyboard: each of them also has a real button, transparent and pinned over them
+// ("Say hi to Pandu", "Pet the cat"). They come right after the rail in the tab order,
+// show a focus ring around the figure, and Enter or Space does what a click does; Esc
+// closes the bubbles. While a figure is off screen or under a panel its button is
+// hidden, so the tab order never stops on something you cannot see.
 const LINES = {
     here: [
         "Hi, I'm Pandu! 👋 Thanks for stopping by my portfolio. Scroll down to see what I've been building.",
@@ -33,6 +39,7 @@ const LINES = {
 };
 const HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.6 0 5.8 3.5 4.5 6.9-1.8 4.5-9.3 9.1-9.3 9.1z" fill="currentColor"/></svg>';
 const EXCLUDE = "a, button, input, .section, .jump-nav, .toggle-bar, .mini-view, .render-now, .speech";
+const COVER_CHECK_MS = 250; // how often to test whether a panel covers a figure
 const SCROLL_HIDE = 160; // px of scrolling after which an open bubble closes
 
 export default class Interact {
@@ -50,6 +57,14 @@ export default class Interact {
         this.catBubble = this.bubble("speech speech-emote");
         this.catBubble.innerHTML = `<span class="emote-heart">${HEART}</span><span class="emote-heart">${HEART}</span><span class="emote-heart">${HEART}</span>`;
 
+        this.keys = {
+            guy: this.keyButton("Say hi to Pandu", () => this.pokeGuy()),
+            cat: this.keyButton("Pet the cat", () => this.pokeCat()),
+        };
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") this.closeBubbles();
+        });
+
         window.addEventListener("click", (e) => this.onClick(e));
         if (window.matchMedia("(hover: hover)").matches) {
             window.addEventListener("pointermove", (e) => {
@@ -60,6 +75,84 @@ export default class Interact {
                 }
             }, { passive: true });
         }
+    }
+
+    // A transparent button over a figure, for keyboard and screen reader users. Mouse
+    // and touch go through it to the canvas click test (pointer-events: none).
+    keyButton(label, action) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "poke-target";
+        btn.setAttribute("aria-label", label);
+        btn.hidden = true;
+        btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            action();
+        });
+        // Right after the rail in the tab order.
+        const rail = document.querySelector(".jump-nav");
+        if (rail && rail.parentNode === this.page) rail.after(btn);
+        else this.page.appendChild(btn);
+        return btn;
+    }
+
+    closeBubbles() {
+        clearInterval(this.typing);
+        [this.guyBubble, this.catBubble].forEach((el) => el.classList.remove("is-visible"));
+    }
+
+    // Size and place each button over its figure's hit box on screen; hide it when the
+    // figure is off screen or a panel covers it.
+    updateKeys() {
+        this.proxies();
+        const now = performance.now();
+        const checkCover = !this.lastCover || now - this.lastCover > COVER_CHECK_MS;
+        if (checkCover) this.lastCover = now;
+        [["guy", this.guyBox, this.world.guy], ["cat", this.catBox, this.world.cat]].forEach(([key, box, owner]) => {
+            const btn = this.keys[key];
+            if (!box || !owner || !owner.ready) return;
+            box.updateWorldMatrix(true, false);
+            const rect = this.screenRect(box);
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const onScreen = rect && rect.x1 > 0 && rect.y1 > 0 && rect.x0 < w && rect.y0 < h;
+            if (checkCover) {
+                let visible = onScreen;
+                if (visible) {
+                    const cx = THREE.MathUtils.clamp((rect.x0 + rect.x1) / 2, 1, w - 1);
+                    const cy = THREE.MathUtils.clamp((rect.y0 + rect.y1) / 2, 1, h - 1);
+                    const el = document.elementFromPoint(cx, cy);
+                    visible = !(el && el.closest && el.closest(".section, .preloader:not(.hidden)"));
+                }
+                if (btn.hidden === visible) {
+                    if (!visible && document.activeElement === btn) btn.blur();
+                    btn.hidden = !visible;
+                }
+            }
+            if (!btn.hidden && rect) {
+                const pad = 6;
+                btn.style.transform = `translate(${(rect.x0 - pad).toFixed(1)}px, ${(rect.y0 - pad).toFixed(1)}px)`;
+                btn.style.width = `${(rect.x1 - rect.x0 + pad * 2).toFixed(1)}px`;
+                btn.style.height = `${(rect.y1 - rect.y0 + pad * 2).toFixed(1)}px`;
+            }
+        });
+    }
+
+    // Screen-space bounds of a box mesh.
+    screenRect(box) {
+        const g = box.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const { min, max } = g.boundingBox;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < 8; i++) {
+            this.tmp.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z)
+                .applyMatrix4(box.matrixWorld).project(this.camera);
+            const x = (this.tmp.x + 1) / 2 * window.innerWidth;
+            const y = (1 - this.tmp.y) / 2 * window.innerHeight;
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        return { x0, y0, x1, y1 };
     }
 
     bubble(className) {
@@ -184,6 +277,7 @@ export default class Interact {
 
     // Pin the open bubbles over the heads (every frame, from Experience.update).
     tick() {
+        this.updateKeys();
         [this.guyBubble, this.catBubble].forEach((el) => {
             if (!el.classList.contains("is-visible")) return;
             if (Math.abs(this.scrollY() - el.shownAt) > SCROLL_HIDE) {

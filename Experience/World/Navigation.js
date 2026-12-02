@@ -24,6 +24,27 @@ export default class Navigation {
         this.tick = this.tick.bind(this);
 
         document.addEventListener("click", this.onClick);
+
+        // Tabbing onto something fixed on screen (the rail, the theme toggle, the
+        // buttons over the cat and the owner) must not move the page. ASScroll unfixes
+        // its container for a frame on Tab so the browser can scroll focused content
+        // into view, and for these fixed elements the browser scrolled the page away.
+        // Put the scroll back where it was when Tab was pressed.
+        const FIXED = ".jump-nav, .toggle-bar, .poke-target";
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Tab") this.tabFrom = this.asscroll.targetPos;
+        }, { capture: true });
+        document.addEventListener("focusin", (e) => {
+            const from = this.tabFrom;
+            this.tabFrom = null;
+            if (from == null || !e.target.closest || !e.target.closest(FIXED)) return;
+            const restore = () => {
+                window.scrollTo(0, from);
+                this.asscroll.currentPos = from;
+            };
+            restore();
+            requestAnimationFrame(() => requestAnimationFrame(restore));
+        });
         // Any manual input wins over a running jump.
         window.addEventListener("wheel", this.cancel, { capture: true, passive: true });
         window.addEventListener("touchstart", this.cancel, { capture: true, passive: true });

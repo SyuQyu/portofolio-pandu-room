@@ -1092,6 +1092,26 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-text); ou
   .mini-view { display: none; }
 }
 
+/* Keyboard targets over the cat and the owner (Interact.js): invisible until focused,
+   then a ring around the figure. Pointer input passes through to the canvas test. */
+.poke-target {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999984;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.poke-target:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-background) 70%, transparent);
+}
+.poke-target[hidden] { display: none; }
+
 /* Speech bubble over the owner and the cat's hearts (Interact.js). Positioned by JS
    at the head; the bubble sits above that point, its tail pointing down at it. */
 .speech {

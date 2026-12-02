@@ -2,7 +2,6 @@ import Experience from "../Experience.js"
 import * as THREE from "three"
 import GSAP from 'gsap';
 import { frameSlot } from "../Utils/RenderScheduler.js";
-import { RectAreaLightHelper } from 'three/examples/jsm/helpers/RectAreaLightHelper.js';
 export default class Room {
     constructor() {
         this.experience = new Experience();
@@ -99,18 +98,8 @@ export default class Room {
             }
             this.roomChildren[child.name.toLowerCase()] = child;
         })
-        const width = .8;
-        const height = .7;
-        const intensity = 1;
-        const rectLight = new THREE.RectAreaLight(0xffffff, intensity, width, height);
-        rectLight.position.set(-0.13189, 1.5, -3.01897);
-        rectLight.rotation.x = -Math.PI / 1.2;
-        this.actualRoom.add(rectLight)
-
-        this.roomChildren["rectLight"] = rectLight;
-        // const rectLightHelper = new RectAreaLightHelper(rectLight);
-        // rectLight.add(rectLightHelper);
-
+        // (The template's RectAreaLight is gone: without RectAreaLightUniformsLib it never
+        // lit anything, but it still put area-light code into every material's shader.)
         this.scene.add(this.actualRoom);
     }
     // Night lighting: the garden lantern (child "lamp") and the desk lamp on the

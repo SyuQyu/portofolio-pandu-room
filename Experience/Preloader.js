@@ -230,6 +230,8 @@ export default class Preloader extends EventEmitter {
 
     async playIntro() {
         await this.firstIntro();
+        // The room is not on screen yet: now fetch the screen and painting videos.
+        this.resources.startVideos();
         this.moveFlag = true;
         this.scrollOnceEvent = this.onScroll.bind(this);
         this.touchStart = this.onTouch.bind(this);
