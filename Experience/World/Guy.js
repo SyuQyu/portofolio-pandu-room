@@ -24,7 +24,11 @@ const SPEED = 0.6; // room units per second
 const STRIDE = 1.0; // ground covered per walk cycle at SCALE
 const TURN_MAX = 2.2; // rad/s
 const TURN_ACCEL = 5; // rad/s^2
-const FADE = { idle: 0.7, walk: 0.3, sit: 0.8, lean: 1.2, lie: 1.2, perch: 0.8 };
+const FADE = { idle: 0.7, walk: 0.3, sit: 0.8, lean: 1.2, lie: 1.4, perch: 0.8, wave: 0.45, sitwave: 0.45 };
+// Height of his hips above the root for each kind of pose (the seated clips lower the
+// root by 0.3 model units): transitions move the hips, not the feet, see slide().
+const HIP_STAND = 1.03 * SCALE;
+const HIP_SIT = (1.03 - 0.3) * SCALE;
 const CHAIR_BACK = 0.45; // how far the chair rolls back when he gets up (room units)
 // Pyjamas: soft blue top and trousers, no tie, barefoot.
 const PYJAMAS = { shirt: "#7d9bd2", collar: "#a7bde4", tie: "#7d9bd2", pants: "#6f8cc4", shoe: "#b5794f" };
@@ -36,16 +40,16 @@ const at = (s, t, y = FLOOR_Y) => {
 // Resting places: root position (feet, or the seat point under his hips), heading, and
 // body pitch (lying is the body turned flat on its back).
 const PLACES = {
-    seat: { pos: at(0.64, 0.23), yaw: YAW_S, pitch: 0 }, // at the desk
-    seatBack: { pos: at(0.54, 0.23), yaw: YAW_S, pitch: 0 }, // chair pushed back
-    standDesk: { pos: at(0.64, 0.23), yaw: YAW_S, pitch: 0 }, // standing where his feet were
-    byChair: { pos: at(0.6, 0.4), yaw: YAW_S + Math.PI * 0.75, pitch: 0 },
-    bedside: { pos: at(0.53, 0.58), yaw: YAW_T, pitch: 0 }, // facing the bed
-    bedsideAway: { pos: at(0.53, 0.58), yaw: YAW_T + Math.PI, pitch: 0 },
+    seat: { pos: at(0.64, 0.23), yaw: YAW_S, pitch: 0, hip: HIP_SIT }, // at the desk
+    seatBack: { pos: at(0.54, 0.23), yaw: YAW_S, pitch: 0, hip: HIP_SIT }, // chair pushed back
+    standDesk: { pos: at(0.64, 0.23), yaw: YAW_S, pitch: 0, hip: HIP_STAND }, // where his feet were
+    byChair: { pos: at(0.6, 0.4), yaw: YAW_S + Math.PI * 0.75, pitch: 0, hip: HIP_STAND },
+    bedside: { pos: at(0.53, 0.58), yaw: YAW_T, pitch: 0, hip: HIP_STAND }, // facing the bed
+    bedsideAway: { pos: at(0.53, 0.58), yaw: YAW_T + Math.PI, pitch: 0, hip: HIP_STAND },
     // Sitting on the edge of the bed, feet on the floor, facing the room.
-    bedEdge: { pos: at(0.53, 0.7, 0.105), yaw: YAW_T + Math.PI, pitch: 0 },
+    bedEdge: { pos: at(0.53, 0.7, 0.105), yaw: YAW_T + Math.PI, pitch: 0, hip: HIP_SIT },
     // Feet toward the foot of the bed, head on the pillow (+s); face up.
-    bed: { pos: at(0.375, 0.8, 0.98), yaw: YAW_S + Math.PI, pitch: -Math.PI / 2 },
+    bed: { pos: at(0.375, 0.8, 0.98), yaw: YAW_S + Math.PI, pitch: -Math.PI / 2, hip: HIP_STAND },
 };
 // Walking routes on free floor (behind the low table, between it and the bed, along
 // the foot of the bed to the wardrobe).
@@ -78,6 +82,7 @@ export default class Guy {
         this.frustum = new THREE.Frustum();
         this.viewProj = new THREE.Matrix4();
         this.sphere = new THREE.Sphere();
+        this.euler = new THREE.Euler();
         this.load();
     }
 
@@ -136,7 +141,7 @@ export default class Guy {
         this.mixer = new THREE.AnimationMixer(model);
         this.actions = {};
         this.weights = {};
-        ["idle", "walk", "sit", "lean", "lie", "perch"].forEach((name) => {
+        ["idle", "walk", "sit", "lean", "lie", "perch", "wave", "sitwave"].forEach((name) => {
             const action = this.mixer.clipAction(THREE.AnimationClip.findByName(clips, name));
             action.play();
             this.actions[name] = action;
@@ -157,8 +162,8 @@ export default class Guy {
     place(p) {
         this.root.position.copy(p.pos);
         this.heading = p.yaw;
-        this.root.rotation.y = p.yaw;
-        this.body.rotation.x = p.pitch;
+        this.root.rotation.set(0, p.yaw, 0);
+        this.body.rotation.set(p.pitch, 0, 0);
     }
 
     night() {
@@ -277,9 +282,9 @@ export default class Guy {
                     { turn: PLACES.bedsideAway.yaw, pose: "idle" },
                     { go: PLACES.bedsideAway, to: PLACES.bedEdge, pose: "perch", dur: 0.9 },
                     { pose: "perch", hold: rand(0.6, 1.4) },
-                    { go: PLACES.bedEdge, to: PLACES.bed, pose: "lie", dur: 1.4 },
+                    { go: PLACES.bedEdge, to: PLACES.bed, pose: "lie", dur: 1.8, arc: 0.1, turn: "lead" },
                     { pose: "lie", hold: night ? rand(40, 70) : rand(18, 34), cut: true },
-                    { go: PLACES.bed, to: PLACES.bedEdge, pose: "perch", dur: 1.3 },
+                    { go: PLACES.bed, to: PLACES.bedEdge, pose: "perch", dur: 1.7, arc: 0.1, turn: "lag" },
                     { pose: "perch", hold: rand(0.8, 1.6) },
                     { go: PLACES.bedEdge, to: PLACES.bedsideAway, pose: "idle", dur: 0.9 },
                     { spot: "bedsideOut" },
@@ -339,7 +344,9 @@ export default class Guy {
         }
         if (!this.onScreen()) return;
         if (!this.reduceMotion) this.step(dt);
-        this.blend(dt);
+        // Slides drive the pose weights themselves.
+        const s = this.plan && this.plan[0];
+        if (!(s && s.go && s.t < 1)) this.blend(dt);
         this.mixer.update(dt);
     }
 
@@ -362,26 +369,134 @@ export default class Guy {
             s.hold -= dt;
             done = s.hold <= 0;
         }
-        if (done) this.plan.shift();
+        if (done) {
+            this.plan.shift();
+            if (this.wavePending && this.plan[0] && !this.plan[0].go) this.insertWave();
+        }
     }
 
-    // Slide from one place to another (eased), e.g. sitting down or lying down.
+    // Move between two places (sitting down, getting up, lying down) the way a body
+    // does: the hips travel (on a slight arc) while the whole body turns about them.
+    // Moving the feet instead made him swing around them, which read as sliding.
     slide(s, dt) {
+        if (!s.q0) {
+            s.fromWeights = { ...this.weights };
+            s.q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.go.pitch, s.go.yaw, 0, "YXZ"));
+            s.q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.to.pitch, s.go.yaw + wrap(s.to.yaw - s.go.yaw), 0, "YXZ"));
+            s.hip0 = new THREE.Vector3(0, s.go.hip, 0).applyQuaternion(s.q0).add(s.go.pos);
+            s.hip1 = new THREE.Vector3(0, s.to.hip, 0).applyQuaternion(s.q1).add(s.to.pos);
+            this.root.rotation.set(0, 0, 0);
+        }
         s.t = (s.t || 0) + dt / s.dur;
         const k = THREE.MathUtils.smootherstep(Math.min(s.t, 1), 0, 1);
-        this.root.position.lerpVectors(s.go.pos, s.to.pos, k);
-        this.heading = s.go.yaw + wrap(s.to.yaw - s.go.yaw) * k;
-        this.root.rotation.y = this.heading;
-        this.body.rotation.x = s.go.pitch + (s.to.pitch - s.go.pitch) * k;
+        // Heading and lean are eased separately (a single slerp of the combined turn
+        // tips him sideways first). The pose follows exactly the same progress: lying
+        // back by an angle while the legs unbend by the same angle keeps the thighs
+        // flat on the mattress, so they swing round onto the bed as he lies down.
+        // Onto the bed the legs swing round first and he lies back after ("lead"); off
+        // it he sits up first and turns after ("lag").
+        let ky = k;
+        if (s.turn === "lead") ky = THREE.MathUtils.smootherstep(Math.min(1, s.t * 1.7), 0, 1);
+        if (s.turn === "lag") ky = THREE.MathUtils.smootherstep(THREE.MathUtils.clamp((s.t - 0.4) / 0.6, 0, 1), 0, 1);
+        const yaw = s.go.yaw + wrap(s.to.yaw - s.go.yaw) * ky;
+        const pitch = s.go.pitch + (s.to.pitch - s.go.pitch) * k;
+        const q = this.body.quaternion.setFromEuler(this.euler.set(pitch, yaw, 0, "YXZ"));
+        const kp = k;
+        Object.entries(this.actions).forEach(([name, action]) => {
+            const to = name === s.pose ? 1 : 0;
+            const w = s.fromWeights[name] + (to - s.fromWeights[name]) * kp;
+            this.weights[name] = w;
+            action.setEffectiveWeight(w);
+        });
+        const hip = new THREE.Vector3().lerpVectors(s.hip0, s.hip1, k);
+        hip.y += (s.arc || 0) * Math.sin(Math.PI * k);
+        const h = s.go.hip + (s.to.hip - s.go.hip) * k;
+        this.root.position.copy(hip).sub(new THREE.Vector3(0, h, 0).applyQuaternion(q));
+        this.heading = yaw;
         if (s.chair && this.chair) {
             this.chairOut = s.chair[0] + (s.chair[1] - s.chair[0]) * k;
             this.chair.position.copy(this.chairBase).addScaledVector(this.chairDir, this.chairOut * CHAIR_BACK);
         }
         if (s.t >= 1) {
+            // Back to the usual split: heading on the root, pitch on the body.
+            this.place(s.to);
             this.turnSpeed = 0;
             return true;
         }
         return false;
+    }
+
+    // ---- clicked ----
+    // He gets up, turns to face you, waves, and goes back to what he was doing. Mid-move
+    // the wave waits until the move is done. Returns his mood for the speech bubble:
+    // "lying" (you woke him), "busy" (walking) or "here".
+    poke() {
+        if (!this.ready || !this.plan) return "here";
+        const s = this.plan[0];
+        if (this.waving) return "here";
+        if (!s || s.hold === undefined || !this.insertWave()) {
+            this.wavePending = true;
+            return "busy";
+        }
+        return s.pose === "lie" ? "lying" : "here";
+    }
+
+    // The heading that faces the camera, in room space.
+    cameraYaw() {
+        const cam = this.experience.camera.orthographicCamera;
+        const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+        d.applyQuaternion(this.room.actualRoom.getWorldQuaternion(new THREE.Quaternion()).invert());
+        return Math.atan2(-d.x, -d.z);
+    }
+
+    // Put "get up, face the camera, wave, go back" in front of the current step.
+    insertWave() {
+        const s = this.plan[0];
+        if (!s) return false;
+        const done = { call: () => { this.waving = false; } };
+        const wave = (backYaw) => [
+            { turn: this.cameraYaw(), pose: "idle" },
+            { pose: "wave", hold: 3.2 },
+            { turn: backYaw, pose: "idle" },
+        ];
+        let seq = null;
+        if (s.hold !== undefined && (s.pose === "sit" || s.pose === "lean") && this.spot === "seat") {
+            seq = [
+                { go: PLACES.seat, to: PLACES.seatBack, chair: [0, 1], pose: "sit", dur: 0.6 },
+                { go: PLACES.seatBack, to: PLACES.standDesk, pose: "idle", dur: 0.8 },
+                ...wave(PLACES.standDesk.yaw),
+                { go: PLACES.standDesk, to: PLACES.seatBack, pose: "sit", dur: 0.8 },
+                { go: PLACES.seatBack, to: PLACES.seat, chair: [1, 0], pose: "sit", dur: 0.6 },
+            ];
+        } else if (s.hold !== undefined && s.pose === "lie") {
+            seq = [
+                { go: PLACES.bed, to: PLACES.bedEdge, pose: "perch", dur: 1.5, arc: 0.1, turn: "lag" },
+                { go: PLACES.bedEdge, to: PLACES.bedsideAway, pose: "idle", dur: 0.8 },
+                ...wave(PLACES.bedsideAway.yaw),
+                { go: PLACES.bedsideAway, to: PLACES.bedEdge, pose: "perch", dur: 0.8 },
+                { go: PLACES.bedEdge, to: PLACES.bed, pose: "lie", dur: 1.6, arc: 0.1, turn: "lead" },
+            ];
+        } else if (s.hold !== undefined && s.pose === "perch") {
+            seq = [
+                { go: PLACES.bedEdge, to: PLACES.bedsideAway, pose: "idle", dur: 0.8 },
+                ...wave(PLACES.bedsideAway.yaw),
+                { go: PLACES.bedsideAway, to: PLACES.bedEdge, pose: "perch", dur: 0.8 },
+            ];
+        } else if (this.pose === "idle" || this.pose === "walk" || this.pose === "wave") {
+            // Standing (or just stopped walking): turn, wave, turn back.
+            seq = wave(this.heading);
+        }
+        if (!seq) return false;
+        this.waving = true;
+        this.wavePending = false;
+        this.plan = [...seq, done, ...this.plan];
+        return true;
+    }
+
+    // World position of his head (to hang the speech bubble above).
+    headPosition(target) {
+        if (!this.headBone) this.root.traverse((n) => { if (n.isBone && n.name === "head") this.headBone = n; });
+        return this.headBone ? this.headBone.getWorldPosition(target) : this.root.getWorldPosition(target);
     }
 
     // Eased turn toward a heading; returns the remaining angle.

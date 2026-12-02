@@ -136,6 +136,24 @@ export default class Cat {
         this.ready = true;
     }
 
+    // Clicked: stop where it is and sit down, pleased (the hearts are drawn by
+    // Interact.js), then carry on as before.
+    poke() {
+        if (!this.ready || !this.mixer) return;
+        // Mid-walk, it walks on to the same spot afterwards (a new spot picked from
+        // halfway along a path could cut through the furniture).
+        if (this.state === "walk") this.resumeWalk = true;
+        this.speed = 0;
+        this.turnSpeed = 0;
+        this.state = "rest";
+        this.plan = [{ pose: "sit", hold: 3.5 }, { pose: "idle", hold: 0.6 }];
+    }
+
+    headPosition(target) {
+        if (!this.headBone) this.root.traverse((n) => { if (n.isBone && n.name === "head") this.headBone = n; });
+        return this.headBone ? this.headBone.getWorldPosition(target) : this.root.getWorldPosition(target);
+    }
+
     // Is the cat inside the camera's view? (Off screen it does not need to move.)
     onScreen() {
         const cam = this.experience.camera.orthographicCamera;
@@ -199,7 +217,13 @@ export default class Cat {
             step.hold -= dt;
             if (step.hold <= 0) {
                 this.plan.shift();
-                if (!this.plan.length) this.pickNext();
+                if (!this.plan.length) {
+                    if (this.resumeWalk) {
+                        this.resumeWalk = false;
+                        this.state = "walk";
+                        this.pose = "walk";
+                    } else this.pickNext();
+                }
             }
         } else {
             this.walkStep(dt);

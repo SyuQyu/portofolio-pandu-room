@@ -6,6 +6,7 @@ import Cat from "./Cat.js"
 import Guy from "./Guy.js"
 import Birds from "./Birds.js"
 import PcScreen from "./PcScreen.js"
+import Interact from "./Interact.js"
 import Floor from "./Floor.js"
 import Controls from "./Controls.js"
 import Environment from "./Environment.js"
@@ -35,6 +36,8 @@ export default class World extends EventEmitter{
             // The left monitor turns into his browser while he sits at the desk.
             const screen = this.room.roomChildren.pc && this.room.roomChildren.pc.children[2];
             if (screen) this.pcScreen = new PcScreen(this.experience, screen);
+            // Click the cat or the owner.
+            this.interact = new Interact(this);
             // this.controls = new Controls();
             this.emit("worldready");
         });
@@ -75,6 +78,9 @@ export default class World extends EventEmitter{
         }
         if (this.birds) {
             this.birds.update();
+        }
+        if (this.interact) {
+            this.interact.tick();
         }
         if(this.floor) {
             this.floor.update();
