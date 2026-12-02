@@ -3,9 +3,10 @@
 //
 // The speaker button next to the theme toggle opens a small panel: play or pause the
 // radio and skip to the next track, a volume slider, mute, and a switch for the room's
-// sound effects. The radio in the room (Radio.js) plays and pauses it too. Nothing
-// makes a sound until the visitor asks; volume, mute and the effects switch are
-// remembered on this device.
+// sound effects. The radio in the room (Radio.js) plays and pauses it too. Effects
+// are on by default but only sound once the visitor has clicked, tapped or pressed a
+// key on the page (browsers block audio before that); the music only plays when asked
+// for. Volume, mute and the effects switch are remembered on this device.
 //
 // Effects:
 //   meow    a cat's "mi-aow": a buzzy voice through two vowel formants, pitch up then down
@@ -33,11 +34,11 @@ const ICONS = {
 
 export default class Sound {
     constructor() {
-        this.enabled = false; // sound effects
+        this.enabled = true; // sound effects: on unless turned off
         this.volume = 0.7;
         this.muted = false;
         try {
-            this.enabled = localStorage.getItem(KEY) === "on";
+            this.enabled = localStorage.getItem(KEY) !== "off";
             const v = parseFloat(localStorage.getItem(VOLUME_KEY));
             if (!Number.isNaN(v)) this.volume = Math.min(1, Math.max(0, v));
             this.muted = localStorage.getItem(MUTE_KEY) === "1";
@@ -214,6 +215,10 @@ export default class Sound {
 
     play(name, opts = {}) {
         if (!this.enabled || this.muted) return;
+        // Before the visitor's first click, tap or key press the browser will not start
+        // audio (a hover can wake the cat): stay quiet rather than warn.
+        const activation = navigator.userActivation;
+        if (!this.ctx && activation && !activation.hasBeenActive) return;
         const ctx = this.context();
         if (!ctx || !this[`_${name}`]) return;
         this[`_${name}`](ctx, ctx.currentTime + (opts.delay || 0), opts);
