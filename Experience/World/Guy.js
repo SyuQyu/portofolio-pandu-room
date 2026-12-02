@@ -4,6 +4,7 @@ import Experience from "../Experience.js";
 import { SLOT_MS, frameSlot } from "../Utils/RenderScheduler.js";
 import { FLOOR_Y, onFloor, YAW_S, YAW_T } from "./FloorPlan.js";
 import WardrobeDoors from "./WardrobeDoors.js";
+import HeadLook from "./HeadLook.js";
 
 // The room's owner, as a low-poly figure: short black hair with a side fringe, tan
 // skin, white shirt and black tie, after the owner's LinkedIn portrait. Built and
@@ -19,6 +20,10 @@ import WardrobeDoors from "./WardrobeDoors.js";
 // clips while the body slides and turns into place.
 //
 // Like the cat he steps on the scheduler's 30 Hz clock and stops while off camera.
+//
+// He also follows the cursor with his head, dozes off at the desk (leaning back, chin
+// down) or on the bed when the visitor has been idle for a while and wakes with a
+// start, and heads back to the desk to work while the Experience section is open.
 const SCALE = 1.15; // furniture is oversized; at 1.15 he sits on the chair and fits the bed
 const SPEED = 0.6; // room units per second
 const STRIDE = 1.0; // ground covered per walk cycle at SCALE
@@ -142,6 +147,10 @@ export default class Guy {
     }
 
     setAnimations(model, clips) {
+        this.look = new HeadLook(model, this.room.actualRoom, {
+            yawMax: 1.2, pitchMax: 0.5, rate: 5,
+            forward: (h, out) => out.set(Math.sin(h), 0, Math.cos(h)),
+        });
         this.mixer = new THREE.AnimationMixer(model);
         this.actions = {};
         this.weights = {};
@@ -272,6 +281,16 @@ export default class Guy {
     nextPlan() {
         const mismatch = this.outfit !== this.wantOutfit();
         const night = this.night();
+        // Asked back to work (the Experience section): straight to the desk.
+        if (this.deskPull && !mismatch) {
+            this.deskPull = false;
+            switch (this.spot) {
+                case "byChair": return this.sitDown();
+                case "bedsideIn": return [...this.walkTo("bedside", "byChair", PLACES.byChair.yaw), ...this.sitDown()];
+                case "bedsideOut": return [...this.walkTo("bedside", "byChair", PLACES.byChair.yaw), ...this.sitDown()];
+                case "wardrobe": return [...this.walkTo("wardrobe", "byChair", PLACES.byChair.yaw), ...this.sitDown()];
+            }
+        }
         switch (this.spot) {
             case "seat":
                 return [...this.getUp(), { next: true }];
@@ -303,6 +322,82 @@ export default class Guy {
                 if (night) return [...this.walkTo("wardrobe", "bedside", YAW_T), { spot: "bedsideIn" }, { next: true }];
                 return [...this.walkTo("wardrobe", "byChair", PLACES.byChair.yaw), ...this.sitDown()];
         }
+    }
+
+    // ---- head, sleep, back to work ----
+    // Where his head turns: the cursor, while he is upright and not mid-move.
+    aim(head, out) {
+        const s = this.plan && this.plan[0];
+        if (this.dozing() || this.pose === "lie" || (s && s.go) || this.body.rotation.y !== 0) return null;
+        if (this.body.rotation.x !== 0) return null;
+        const interact = this.experience.world.interact;
+        return interact ? interact.lookPoint(head, out) : null;
+    }
+
+    // Asleep right now (not just about to be)?
+    dozing() {
+        const s = this.plan && this.plan[0];
+        return !!(this.sleeping && s && s.hold === Infinity);
+    }
+
+    // The visitor has gone quiet: nod off at the desk, or stay asleep on the bed; if
+    // he is up and about, as soon as he next sits down or lies down.
+    sleep() {
+        if (!this.ready || this.sleeping || this.waving) return;
+        this.sleeping = true;
+        this.trySleep();
+        // Up and about: back to the chair to doze there (or on to the bed, if that is
+        // where he is headed).
+        if (!this.dozing() && this.spot !== "bedsideIn") {
+            this.deskPull = true;
+            const s = this.plan && this.plan[0];
+            if (s && s.hold !== undefined && s.cut) s.hold = Math.min(s.hold, 0.6);
+        }
+    }
+
+    trySleep() {
+        const s = this.plan && this.plan[0];
+        if (!s || s.hold === undefined) return;
+        if (this.spot === "seat" && (s.pose === "sit" || s.pose === "lean")) {
+            this.plan = [{ pose: "lean", hold: Infinity }];
+            this.look.droop = 0.5;
+        } else if (s.pose === "lie") {
+            this.plan = [s, ...this.plan.slice(1)];
+            s.hold = Infinity;
+            s.wasLie = true;
+        }
+    }
+
+    // Woken: a start, then back to it. Returns whether he was asleep.
+    wake() {
+        if (!this.sleeping) return false;
+        const was = this.dozing();
+        this.sleeping = false;
+        this.deskPull = false;
+        this.look.droop = 0;
+        const s = this.plan && this.plan[0];
+        if (was && s.wasLie) {
+            s.hold = rand(1.5, 3);
+        } else if (was) {
+            this.plan = [{ pose: "sit", hold: 0.6 }, ...this.deskSession()];
+        }
+        if (was && !this.reduceMotion) {
+            GSAP.fromTo(this.body.position, { y: 0 }, { y: 0.08, duration: 0.13, ease: "power2.out", yoyo: true, repeat: 1 });
+        }
+        return was;
+    }
+
+    // Back to the desk (the Experience section): cut short whatever rest he is in,
+    // and if he is at the desk leaning back, sit up and type.
+    toDesk() {
+        if (!this.ready || !this.plan || this.waving || this.sleeping) return;
+        const s = this.plan[0];
+        if (this.spot === "seat") {
+            if (s && s.pose === "lean" && s.hold !== undefined) s.hold = Math.min(s.hold, 0.4);
+            return;
+        }
+        this.deskPull = true;
+        if (s && s.hold !== undefined && s.cut) s.hold = Math.min(s.hold, 0.8);
     }
 
     // ---- per frame ----
@@ -351,7 +446,9 @@ export default class Guy {
         // Slides drive the pose weights themselves.
         const s = this.plan && this.plan[0];
         if (!(s && s.go && s.t < 1)) this.blend(dt);
+        this.look.before();
         this.mixer.update(dt);
+        this.look.after((h, out) => this.aim(h, out), this.heading, dt);
     }
 
     step(dt) {
@@ -370,8 +467,10 @@ export default class Guy {
         else if (s.move) done = this.walk(s, dt);
         else if (s.turn !== undefined) done = this.turnTo(s.turn, dt) < 0.02 && Math.abs(this.turnSpeed || 0) < 0.05;
         else {
-            s.hold -= dt;
-            done = s.hold <= 0;
+            if (this.sleeping && !this.dozing()) this.trySleep();
+            const r = this.plan[0];
+            r.hold -= dt;
+            done = r.hold <= 0;
         }
         if (done) {
             this.plan.shift();
@@ -436,6 +535,7 @@ export default class Guy {
     // "lying" (you woke him), "busy" (walking) or "here".
     poke() {
         if (!this.ready || !this.plan) return "here";
+        if (this.wake()) return "woken";
         const s = this.plan[0];
         if (this.waving) return "here";
         if (!s || s.hold === undefined || !this.insertWave()) {

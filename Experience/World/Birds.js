@@ -9,6 +9,9 @@ import { onFloor, WALL_TOP_Y } from "./FloorPlan.js";
 // top, and every so often fly to another spot on the walls. At night they sleep: head
 // down, no hopping or flying.
 //
+// Clicked (Interact.js), a bird takes fright and flies off out of the room, then comes
+// back a few seconds later to a new spot.
+//
 // Like the cat they step on the scheduler's 30 Hz clock and stop while off camera.
 // The idle moves are short and far apart, so a perched bird costs a few renders a
 // second at most.
@@ -140,15 +143,67 @@ export default class Birds {
         return this.birds.some((b) => this.frustum.containsPoint(b.root.getWorldPosition(p)));
     }
 
+    // Startled: off over the walls and away, back in a few seconds.
+    shoo(b) {
+        if (!this.ready || b.state === "gone" || (b.flight && b.flight.away)) return false;
+        const from = b.root.position.clone();
+        // Out over the nearest wall, up and away from the room.
+        const out = from.clone().setY(0).normalize();
+        const to = from.clone().addScaledVector(out, 6).setY(WALL_TOP_Y + 4);
+        const mid = from.clone().lerp(to, 0.4);
+        mid.y += 0.8;
+        b.move = null;
+        b.head.rotation.set(0, 0, 0);
+        b.flight = { from, to, mid, t: 0, dur: 1.1, phase: 0, away: true };
+        b.state = "fly";
+        if (this.reduceMotion) {
+            b.root.visible = false;
+            b.state = "gone";
+            b.back = rand(3, 5);
+        }
+        return true;
+    }
+
+    // Back from wherever it went, to a free spot on a wall.
+    comeBack(b) {
+        const wall = WALLS[Math.floor(Math.random() * WALLS.length)];
+        const u = rand(0.12, 0.88);
+        const to = perchPoint(wall, u);
+        const from = to.clone().setY(0).normalize().multiplyScalar(6).add(to).setY(WALL_TOP_Y + 4);
+        const mid = from.clone().lerp(to, 0.6);
+        mid.y += 0.6;
+        b.root.position.copy(from);
+        b.root.visible = true;
+        b.flight = { from, to, mid, t: 0, dur: 1.4, wall, u, phase: 0 };
+        b.state = "fly";
+        if (this.reduceMotion) {
+            b.root.position.copy(to);
+            b.wall = wall;
+            b.u = u;
+            b.state = "perch";
+        }
+    }
+
     update() {
-        if (this.reduceMotion || !this.ready) return;
+        if (!this.ready) return;
         const slot = frameSlot(this.experience.frameTime);
         if (slot === this.lastSlot) return;
         const dt = this.lastSlot === undefined ? SLOT_MS / 1000 : Math.min(((slot - this.lastSlot) * SLOT_MS) / 1000, 0.1);
         this.lastSlot = slot;
+        // Away birds come back even while the walls are off screen.
+        this.birds.forEach((b) => {
+            if (b.state !== "gone") return;
+            b.back -= dt;
+            if (b.back <= 0) this.comeBack(b);
+        });
+        if (this.reduceMotion) return;
         if (!this.anyOnScreen()) return;
         const asleep = this.night();
-        this.birds.forEach((b) => (b.state === "fly" ? this.fly(b, dt) : this.perch(b, dt, asleep)));
+        this.birds.forEach((b) => {
+            if (b.state === "gone") return;
+            if (b.state === "fly") this.fly(b, dt);
+            else this.perch(b, dt, asleep);
+        });
     }
 
     // ---- perched ----
@@ -266,6 +321,13 @@ export default class Birds {
             pivot.rotation.z = side * (-FOLD * (1 - open) + open * 0.55 * Math.sin(f.phase));
         });
         b.body.rotation.x = -0.25 * open;
+        if (k >= 1 && f.away) {
+            b.root.visible = false;
+            b.state = "gone";
+            b.back = rand(3.5, 6);
+            b.flight = null;
+            return;
+        }
         if (k >= 1) {
             b.state = "perch";
             b.wall = f.wall;

@@ -81,9 +81,27 @@ export default class PcScreen {
         return (this.experience.frameTime || performance.now()) / 1000;
     }
 
+    // Clicked (Interact.js): the browser opens the owner's own work list for a while.
+    showProjects(titles, seconds = 7) {
+        this.showUntil = this.now() + seconds;
+        this.projects = titles.slice(0, 4);
+        if (!this.on) this.setActive(true);
+        this.phase = "projects";
+        this.draw();
+    }
+
+    // Is the work list up (so the screen stays on even with nobody at the desk)?
+    showing() {
+        return this.phase === "projects" && this.now() < this.showUntil;
+    }
+
     // reading: he is leaning back, so no typing; the page just stays.
     update(reading) {
         if (!this.on) return;
+        if (this.phase === "projects") {
+            if (!this.showing()) this.start();
+            return;
+        }
         // Change the page only on the scheduler's 30 Hz slots, the frames that redraw
         // the videos anyway, so typing costs no renders of its own.
         const slot = frameSlot(this.experience.frameTime || performance.now());
@@ -141,13 +159,15 @@ export default class PcScreen {
         g.fillStyle = C.text;
         g.font = "600 13px 'Mona Sans', system-ui, sans-serif";
         g.textBaseline = "middle";
-        g.fillText(this.phase === "results" || this.phase === "loading" ? this.clip(g, this.query, 150) : "seek", 88, 22);
+        const tab = this.phase === "projects" ? "Selected work" : this.phase === "results" || this.phase === "loading" ? this.clip(g, this.query, 150) : "seek";
+        g.fillText(tab, 88, 22);
         g.fillStyle = C.url;
         this.round(g, 12, 44, W - 24, 26, 13);
         g.fill();
         g.fillStyle = C.muted;
         g.font = "500 13px 'Mona Sans', system-ui, sans-serif";
-        const url = this.phase === "results" || this.phase === "loading" ? `seek.app/search?q=${this.query.replace(/ /g, "+")}` : "seek.app";
+        const url = this.phase === "projects" ? `${location.host}/#work-selected`
+            : this.phase === "results" || this.phase === "loading" ? `seek.app/search?q=${this.query.replace(/ /g, "+")}` : "seek.app";
         g.fillText(this.clip(g, url, W - 60), 28, 57);
         if (this.phase === "loading") {
             g.fillStyle = C.link;
@@ -155,7 +175,9 @@ export default class PcScreen {
             g.fillRect(0, 72, W * (0.15 + 0.85 * k), 3);
         }
 
-        if (this.phase === "results") {
+        if (this.phase === "projects") {
+            this.drawProjects(g);
+        } else if (this.phase === "results") {
             this.logo(g, 24, 104, 26);
             this.searchBox(g, 120, 88, 360, 32, this.query, false, 15);
             let y = 150;
@@ -177,6 +199,34 @@ export default class PcScreen {
         }
         this.texture.needsUpdate = true;
         this.experience.requestRender();
+    }
+
+    // The owner's work list: a heading and a card per project.
+    drawProjects(g) {
+        g.fillStyle = C.text;
+        g.font = "800 24px 'Hubot Sans', 'Mona Sans', system-ui, sans-serif";
+        g.fillText("Selected work", 28, 104);
+        const accents = ["#e5a1aa", "#7ad0ac", "#8395cd", "#e0b43a"];
+        const w = (W - 28 * 2 - 16) / 2;
+        this.projects.forEach((title, i) => {
+            const x = 28 + (i % 2) * (w + 16);
+            const y = 130 + Math.floor(i / 2) * 104;
+            g.fillStyle = C.box;
+            this.round(g, x, y, w, 88, 12);
+            g.fill();
+            g.strokeStyle = C.line;
+            g.lineWidth = 1.5;
+            g.stroke();
+            g.fillStyle = accents[i % accents.length];
+            this.round(g, x + 14, y + 14, 34, 34, 9);
+            g.fill();
+            g.fillStyle = C.text;
+            g.font = "700 16px 'Mona Sans', system-ui, sans-serif";
+            g.fillText(this.clip(g, title, w - 76), x + 60, y + 31);
+            g.fillStyle = C.bar;
+            g.fillRect(x + 14, y + 62, (w - 28) * 0.8, 6);
+            g.fillRect(x + 14, y + 73, (w - 28) * 0.5, 6);
+        });
     }
 
     logo(g, x, y, size, centred) {

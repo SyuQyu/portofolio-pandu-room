@@ -111,15 +111,18 @@ export default class Room {
 
         // Clone before touching: GLB materials can be shared with other meshes.
         // dayLevel: how much of the night glow stays on in light theme (0 = off by day).
-        const makeGlow = (mesh, maxIntensity, dayLevel = 0) => {
+        const makeGlow = (mesh, maxIntensity, dayLevel = 0, desk = false) => {
             const material = mesh.material.clone();
             material.emissive = warm.clone();
             material.emissiveMap = null;
             material.emissiveIntensity = 0;
             mesh.material = material;
-            this.glowMaterials.push({ material, maxIntensity, dayLevel });
+            this.glowMaterials.push({ material, maxIntensity, dayLevel, desk });
             return material;
         };
+        // The desk lamp has a switch (click it, Interact.js): 1 on, 0 off.
+        this.deskSwitch = { value: 1 };
+        this.deskLampOn = true;
 
         // Garden lantern: glass pane glows, metal frame ("Material.002") stays as is.
         this.lantern = this.roomChildren["lamp"];
@@ -145,8 +148,8 @@ export default class Room {
                 const name = node.material.name;
                 // The desk lamp stays on by day too (dimmer): switched off it read as a
                 // dead black shape next to the window.
-                if (name === "Bulb_LP.001_BAKED") makeGlow(node, 4, 0.75);
-                if (name === "Lamp_Inside_L.001_BAKED") makeGlow(node, 1.5, 0.6);
+                if (name === "Bulb_LP.001_BAKED") makeGlow(node, 4, 0.75, true);
+                if (name === "Lamp_Inside_L.001_BAKED") makeGlow(node, 1.5, 0.6, true);
             });
             this.deskLight = new THREE.PointLight(warm, 0, 0, 2);
             this.deskLight.position.set(0, -0.03, 0); // just under the bulb
@@ -199,6 +202,7 @@ export default class Room {
             // Let the moon through: the pane must not block the key light.
             node.castShadow = false;
             this.windowGlass = node.material;
+            this.windowMesh = node;
         });
     }
 
@@ -248,6 +252,7 @@ export default class Room {
         plate.position.x = 0.012; // 0.028 off the disc centre
         plate.receiveShadow = true;
         pivot.add(plate);
+        this.clockFace = plate;
 
         // Hands and hour marks in a warm cream that reads against the blue face (and
         // glows faintly at night, like luminous paint); the second hand in the
@@ -319,6 +324,45 @@ export default class Room {
         this.secondHand.rotation.x = (s / 60) * turn;
     }
 
+    // Click the desk lamp: off with a snap, on with a flicker. Returns whether it is on.
+    toggleDeskLamp() {
+        this.deskLampOn = !this.deskLampOn;
+        GSAP.killTweensOf(this.deskSwitch);
+        if (!this.deskLampOn || this.reduceMotion) {
+            GSAP.to(this.deskSwitch, { value: this.deskLampOn ? 1 : 0, duration: 0.12, ease: "power2.out" });
+        } else {
+            GSAP.timeline()
+                .to(this.deskSwitch, { value: 0.7, duration: 0.05 })
+                .to(this.deskSwitch, { value: 0.1, duration: 0.07 })
+                .to(this.deskSwitch, { value: 1, duration: 0.18, ease: "power2.out" });
+        }
+        return this.deskLampOn;
+    }
+
+    // Where the desk lamp's bulb is (world space).
+    deskLampPosition(target) {
+        return this.deskLight ? this.deskLight.getWorldPosition(target) : this.actualRoom.getWorldPosition(target);
+    }
+
+    // The time on the wall clock (WIB), as "14:05".
+    clockTime() {
+        const wib = new Date(Date.now() + 7 * 3600 * 1000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}`;
+    }
+
+    // A quick squash and stretch, to say "click me" or "that was me".
+    wobble(object) {
+        if (!object || this.reduceMotion) return;
+        const base = object.userData.baseScale || object.scale.clone();
+        if (base.x < 0.5) return; // not built in yet
+        object.userData.baseScale = base;
+        GSAP.timeline({ overwrite: true })
+            .to(object.scale, { x: base.x * 1.08, y: base.y * 0.9, z: base.z * 1.08, duration: 0.12, ease: "power2.out" })
+            .to(object.scale, { x: base.x * 0.96, y: base.y * 1.08, z: base.z * 0.96, duration: 0.14, ease: "power2.inOut" })
+            .to(object.scale, { x: base.x, y: base.y, z: base.z, duration: 0.2, ease: "power2.out" });
+    }
+
     switchTheme(theme) {
         GSAP.to(this.lampGlow, {
             value: theme === "dark" ? 1 : 0,
@@ -331,8 +375,9 @@ export default class Room {
         if (!this.lampGlow) return;
         const glow = this.lampGlow.value;
         const level = (dayLevel = 0) => dayLevel + (1 - dayLevel) * glow;
-        this.glowMaterials.forEach(({ material, maxIntensity, dayLevel }) => {
-            material.emissiveIntensity = maxIntensity * level(dayLevel);
+        const desk = this.deskSwitch.value;
+        this.glowMaterials.forEach(({ material, maxIntensity, dayLevel, desk: onSwitch }) => {
+            material.emissiveIntensity = maxIntensity * level(dayLevel) * (onSwitch ? desk : 1);
         });
         if (this.lanternGlass) {
             const base = this.lanternGlass.userData.baseOpacity;
@@ -353,15 +398,15 @@ export default class Room {
         // them with the room (inverse-square: intensity ~ scale^2), and gate on
         // the lamp's own scale so nothing leaks before it has been revealed.
         const roomScale = this.actualRoom.scale.x;
-        const apply = (light, owner, base) => {
+        const apply = (light, owner, base, k = 1) => {
             if (!light) return;
             const reveal = GSAP.utils.clamp(0, 1, owner.scale.x);
             const s = roomScale * Math.min(owner.scale.x, 1);
-            light.intensity = base.intensity * level(base.dayLevel) * reveal * s * s;
+            light.intensity = base.intensity * level(base.dayLevel) * reveal * s * s * k;
             light.distance = base.distance * Math.max(s, 0.001);
         };
         apply(this.lanternLight, this.lantern, this.lanternLightBase);
-        apply(this.deskLight, this.bedBody, this.deskLightBase);
+        apply(this.deskLight, this.bedBody, this.deskLightBase, desk);
         apply(this.screenLight, this.pc, this.screenLightBase);
 
         // A candle-slow breath in the lantern (two detuned sines, +-6%). It steps on the

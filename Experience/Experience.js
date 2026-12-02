@@ -11,6 +11,7 @@ import Time from "./Utils/Time.js"
 import Resources from "./Utils/Resources.js"
 import RenderScheduler from "./Utils/RenderScheduler.js"
 import assets from "./Utils/assets.js"
+import Sound from "./Utils/Sound.js"
 
 import Camera from "./Camera.js"
 import Theme from "./Theme.js"
@@ -36,6 +37,8 @@ export default class Experience {
         this.renderer = new Renderer();
         this.resources = new Resources(assets);
         this.theme = new Theme();
+        // Room sounds (off until the speaker button turns them on).
+        this.sound = new Sound();
         this.world = new World();
         this.preloader = new Preloader();
         // `?nosched` (dev only) renders every frame, for A/B measurements.

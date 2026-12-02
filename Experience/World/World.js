@@ -2,11 +2,6 @@ import Experience from "../Experience.js"
 import * as THREE from "three"
 
 import Room from "./Room.js"
-import Cat from "./Cat.js"
-import Guy from "./Guy.js"
-import Birds from "./Birds.js"
-import PcScreen from "./PcScreen.js"
-import Interact from "./Interact.js"
 import Floor from "./Floor.js"
 import Controls from "./Controls.js"
 import Environment from "./Environment.js"
@@ -50,15 +45,18 @@ export default class World extends EventEmitter{
             this.switchTheme(theme);
         })
     }
-    spawnActors() {
-        if (this.cat) return;
+    async spawnActors() {
+        if (this.spawning) return;
+        this.spawning = true;
+        const { Cat, Guy, Birds, PcScreen, Interact, Laser } = await import("./Actors.js");
         this.cat = new Cat();
         this.guy = new Guy();
         this.birds = new Birds();
         // The left monitor turns into his browser while he sits at the desk.
         const screen = this.room.roomChildren.pc && this.room.roomChildren.pc.children[2];
         if (screen) this.pcScreen = new PcScreen(this.experience, screen);
-        // Click the cat or the owner.
+        // A laser dot for the cat, and everything in the room that answers a click.
+        this.laser = new Laser(this.experience, this.room);
         this.interact = new Interact(this);
     }
 
@@ -89,7 +87,7 @@ export default class World extends EventEmitter{
             this.guy.update();
         }
         if (this.guy && this.pcScreen) {
-            this.pcScreen.setActive(this.guy.atDesk());
+            this.pcScreen.setActive(this.guy.atDesk() || this.pcScreen.showing());
             this.pcScreen.update(this.guy.reading());
         }
         if (this.birds) {
