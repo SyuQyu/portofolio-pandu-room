@@ -12,6 +12,7 @@ import Resources from "./Utils/Resources.js"
 import RenderScheduler from "./Utils/RenderScheduler.js"
 import assets from "./Utils/assets.js"
 import Sound from "./Utils/Sound.js"
+import { i18n } from "../data/i18n.js"
 
 import Camera from "./Camera.js"
 import Theme from "./Theme.js"
@@ -37,6 +38,8 @@ export default class Experience {
         this.renderer = new Renderer();
         this.resources = new Resources(assets);
         this.theme = new Theme();
+        // English or Indonesian (data/i18n.js), for the modules that write text.
+        this.i18n = i18n;
         // Room sounds (off until the speaker button turns them on).
         this.sound = new Sound();
         this.world = new World();

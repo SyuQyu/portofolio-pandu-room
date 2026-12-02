@@ -16,6 +16,16 @@ export default class RenderFrames {
     constructor(controls) {
         this.controls = controls;
         this.experience = new Experience();
+        // A language change rewrites the caption in place (the figure's data was swapped).
+        this.experience.i18n.on("change", () => {
+            if (this.focused) {
+                const [, title, kind] = this.captionParts;
+                title.textContent = this.focused.dataset.title;
+                kind.textContent = this.focused.dataset.kind;
+                const last = Number(this.focused.dataset.index) === this.figures.length;
+                this.hintText.textContent = this.experience.i18n.t(last ? "renders.last" : "renders.next");
+            }
+        });
         this.renderer = this.experience.renderer.renderer;
         const frames = this.experience.world.room.frames || {};
         this.slots = {};
@@ -132,6 +142,7 @@ export default class RenderFrames {
 
     // Point the camera (and the caption) at this render's frame.
     focusOn(figure) {
+        this.focused = figure;
         this.controls.setFocusKind(this.kindOf(figure));
         const [count, title, kind] = this.captionParts;
         count.textContent = `${String(figure.dataset.index).padStart(2, "0")} / ${String(this.figures.length).padStart(2, "0")}`;
@@ -139,7 +150,7 @@ export default class RenderFrames {
         kind.textContent = figure.dataset.kind;
         // The page looks finished while the camera is on the wall; say what scrolling does.
         const last = Number(figure.dataset.index) === this.figures.length;
-        this.hintText.textContent = last ? "Keep scrolling for GitHub projects" : "Keep scrolling for the next render";
+        this.hintText.textContent = this.experience.i18n.t(last ? "renders.last" : "renders.next");
     }
 
     show(figure, focus = true) {

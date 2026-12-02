@@ -47,6 +47,13 @@ export default class Environment {
         this.keyDir = start.key.dir.clone();
         this.envLevel = { value: start.env };
         this.materials = [];
+        // Theme levels (tweened by switchTheme) and the weather on top of them: 0 clear,
+        // 1 heavy rain (Weather.js), and lightning flashes. apply() combines them.
+        this.level = { key: start.key.intensity, fill: start.fill };
+        this.keyColor = new THREE.Color(start.key.color);
+        this.weather = { value: 0 };
+        this.flash = { value: 0 };
+        this.overcast = new THREE.Color("#aab4c8");
 
         this.setKeyLight(start);
         this.setFill(start);
@@ -102,7 +109,6 @@ export default class Environment {
 
     applyEnvLevel() {
         const v = this.envLevel.value;
-        if (this.envLight) this.envLight.intensity = Math.PI * v;
         for (let i = 0; i < this.materials.length; i++) {
             this.materials[i].envMapIntensity = v;
         }
@@ -136,13 +142,12 @@ export default class Environment {
         const sky = new THREE.Color(p.sky);
         const ground = new THREE.Color(p.ground);
 
-        GSAP.to(this.sunLight.color, { r: key.r, g: key.g, b: key.b, duration, ease });
-        GSAP.to(this.sunLight, { intensity: p.key.intensity, duration, ease });
+        GSAP.to(this.keyColor, { r: key.r, g: key.g, b: key.b, duration, ease });
+        GSAP.to(this.level, { key: p.key.intensity, fill: p.fill, duration, ease });
         // The key swings across the sky: sun sets front-left, moon rises behind.
         GSAP.to(this.keyDir, { x: p.key.dir.x, y: p.key.dir.y, z: p.key.dir.z, duration, ease });
         GSAP.to(this.ambientLight.color, { r: sky.r, g: sky.g, b: sky.b, duration, ease });
         GSAP.to(this.ambientLight.groundColor, { r: ground.r, g: ground.g, b: ground.b, duration, ease });
-        GSAP.to(this.ambientLight, { intensity: p.fill, duration, ease });
         GSAP.to(this.envLevel, {
             value: p.env, duration, ease,
             onUpdate: () => this.applyEnvLevel(),
@@ -153,7 +158,19 @@ export default class Environment {
 
     }
 
+    // Theme levels, weather and lightning into the lights. Under rain the sun is
+    // veiled (weaker, greyer) and the sky light carries the room.
+    apply() {
+        const w = this.weather.value;
+        const f = this.flash.value;
+        this.sunLight.intensity = this.level.key * (1 - 0.6 * w) + f * 1.2;
+        this.sunLight.color.copy(this.keyColor).lerp(this.overcast, 0.55 * w);
+        this.ambientLight.intensity = this.level.fill * (1 - 0.1 * w) + f * 1.4;
+        if (this.envLight) this.envLight.intensity = Math.PI * this.envLevel.value * (1 - 0.15 * w);
+    }
+
     update() {
+        this.apply();
         const room = this.experience.world.room;
         if (room && room.actualRoom) {
             const r = room.actualRoom;

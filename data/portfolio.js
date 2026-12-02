@@ -219,3 +219,36 @@ export const renders = [
 ];
 
 export { projects };
+
+// ---- languages ----
+import indonesian from "./portfolio.id.js";
+
+// Lay `over` on `base`: objects key by key, arrays item by item (a shorter array leaves
+// the rest of the base as it is).
+function merge(base, over) {
+    if (over === undefined) return base;
+    if (Array.isArray(base)) return base.map((b, i) => (i < over.length ? merge(b, over[i]) : b));
+    if (base && typeof base === "object") {
+        const out = { ...base };
+        Object.keys(over).forEach((k) => { out[k] = merge(base[k], over[k]); });
+        return out;
+    }
+    return over;
+}
+
+const MONTHS_ID = { May: "Mei", Aug: "Agu", Oct: "Okt", Dec: "Des" };
+const periodId = (p) => p
+    .replace(/\b(May|Aug|Oct|Dec)\b/g, (m) => MONTHS_ID[m])
+    .replace(" to Present", " sampai sekarang")
+    .replace(" to ", " sampai ");
+
+const english = { profile, contact, work, education, skills, selectedWork, robloxWorlds, robloxRoles, renders, projects };
+
+// Everything the panels show, in one language.
+export function content(lang) {
+    if (lang !== "id") return english;
+    const d = merge(english, indonesian);
+    d.work = d.work.map((job) => ({ ...job, positions: job.positions.map((p) => ({ ...p, period: periodId(p.period) })) }));
+    d.education = d.education.map((e) => ({ ...e, period: periodId(e.period) }));
+    return d;
+}

@@ -1,3 +1,4 @@
+import { i18n } from "../../data/i18n.js";
 // The room's audio: a lofi radio (Lofi.js) and small sound effects, all made on the fly
 // with Web Audio (no sound files to download, nothing to license).
 //
@@ -18,6 +19,8 @@
 //   flutter wings beating away
 //   whoosh  a letter flying out of the mailbox
 //   chime   day turning to night (or back)
+//   thunder a low roll after a lightning flash (Weather.js)
+// and a rain loop while it rains (setRain), at the effects' level.
 const KEY = "room-sound";
 const VOLUME_KEY = "room-volume";
 const MUTE_KEY = "room-mute";
@@ -46,6 +49,11 @@ export default class Sound {
         // The music engine loads the first time it is wanted (Lofi.js).
         this.music = null;
         this.makePanel();
+        i18n.on("change", () => this.relabel());
+    }
+
+    t(key) {
+        return i18n.t(key);
     }
 
     store(key, value) {
@@ -58,7 +66,7 @@ export default class Sound {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "sound-button";
-        btn.setAttribute("aria-label", "Sound and lofi radio");
+        btn.setAttribute("aria-label", this.t("sound.button"));
         btn.setAttribute("aria-expanded", "false");
         btn.setAttribute("aria-controls", "audio-panel");
         btn.innerHTML = `<span class="sound-icon">${ICONS.speaker}</span><span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>`;
@@ -69,20 +77,20 @@ export default class Sound {
         panel.className = "audio-panel";
         panel.id = "audio-panel";
         panel.setAttribute("role", "group");
-        panel.setAttribute("aria-label", "Sound");
+        panel.setAttribute("aria-label", this.t("sound.group"));
         panel.hidden = true;
         panel.innerHTML = `
             <div class="audio-now">
-                <span class="audio-kicker">Lofi radio</span>
+                <span class="audio-kicker"></span>
                 <span class="audio-title" aria-live="polite"></span>
             </div>
             <div class="audio-row">
                 <button type="button" class="audio-btn audio-play"></button>
-                <button type="button" class="audio-btn audio-next" aria-label="Next track">${ICONS.next}</button>
+                <button type="button" class="audio-btn audio-next">${ICONS.next}</button>
                 <button type="button" class="audio-btn audio-mute"></button>
-                <input class="audio-volume" type="range" min="0" max="100" step="1" aria-label="Volume">
+                <input class="audio-volume" type="range" min="0" max="100" step="1">
             </div>
-            <label class="audio-sfx"><input type="checkbox"> Room sound effects</label>`;
+            <label class="audio-sfx"><input type="checkbox"> <span class="audio-sfx-text"></span></label>`;
         bar.after(panel);
         this.panel = panel;
         this.ui = {
@@ -92,7 +100,10 @@ export default class Sound {
             mute: panel.querySelector(".audio-mute"),
             volume: panel.querySelector(".audio-volume"),
             sfx: panel.querySelector(".audio-sfx input"),
+            kicker: panel.querySelector(".audio-kicker"),
+            sfxText: panel.querySelector(".audio-sfx-text"),
         };
+        this.relabel();
 
         btn.addEventListener("click", () => {
             this.openPanel(panel.hidden);
@@ -113,6 +124,7 @@ export default class Sound {
             this.enabled = this.ui.sfx.checked;
             this.store(KEY, this.enabled ? "on" : "off");
             if (this.enabled) this.play("click");
+            this.updateRain();
         });
         // Close on Esc (back to the button) and on a click elsewhere.
         panel.addEventListener("keydown", (e) => {
@@ -149,6 +161,18 @@ export default class Sound {
         return this.musicLoading;
     }
 
+    // Labels that do not change with the state, in the current language.
+    relabel() {
+        if (!this.panel) return;
+        this.button.setAttribute("aria-label", this.t("sound.button"));
+        this.panel.setAttribute("aria-label", this.t("sound.group"));
+        this.ui.kicker.textContent = this.t("sound.kicker");
+        this.ui.next.setAttribute("aria-label", this.t("sound.next"));
+        this.ui.volume.setAttribute("aria-label", this.t("sound.volume"));
+        this.ui.sfxText.textContent = this.t("sound.sfx");
+        this.sync();
+    }
+
     openPanel(open) {
         this.panel.hidden = !open;
         this.button.setAttribute("aria-expanded", String(open));
@@ -159,11 +183,11 @@ export default class Sound {
         const playing = !!(this.music && this.music.playing);
         this.button.classList.toggle("is-playing", playing && !this.muted);
         this.button.querySelector(".sound-icon").innerHTML = this.muted ? ICONS.muted : ICONS.speaker;
-        this.ui.title.textContent = this.music ? this.music.title : "Press play";
+        this.ui.title.textContent = this.music ? this.music.title : this.t("sound.press");
         this.ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
-        this.ui.play.setAttribute("aria-label", playing ? "Pause the lofi radio" : "Play the lofi radio");
+        this.ui.play.setAttribute("aria-label", this.t(playing ? "sound.pause" : "sound.play"));
         this.ui.mute.innerHTML = this.muted ? ICONS.muted : ICONS.speaker;
-        this.ui.mute.setAttribute("aria-label", this.muted ? "Unmute" : "Mute");
+        this.ui.mute.setAttribute("aria-label", this.t(this.muted ? "sound.unmute" : "sound.mute"));
         this.ui.mute.setAttribute("aria-pressed", String(this.muted));
         this.ui.volume.value = String(Math.round(this.volume * 100));
         this.ui.volume.style.setProperty("--fill", `${Math.round(this.volume * 100)}%`);
@@ -211,6 +235,75 @@ export default class Sound {
         }
         if (this.ctx.state === "suspended") this.ctx.resume();
         return this.ctx;
+    }
+
+    // ---- rain ----
+    // How hard it rains (0 none, 1 storm). The loop runs while effects are on; before
+    // the visitor's first click or key it waits for one (browsers block audio before).
+    setRain(level) {
+        this.rainLevel = level;
+        this.updateRain();
+    }
+
+    updateRain() {
+        const level = this.enabled ? this.rainLevel || 0 : 0;
+        if (!this.ctx) {
+            if (level <= 0) return;
+            const activation = navigator.userActivation;
+            if (activation && !activation.hasBeenActive) {
+                if (!this.rainWaiting) {
+                    this.rainWaiting = true;
+                    const go = () => {
+                        this.rainWaiting = false;
+                        window.removeEventListener("pointerdown", go, true);
+                        window.removeEventListener("keydown", go, true);
+                        this.updateRain();
+                    };
+                    window.addEventListener("pointerdown", go, true);
+                    window.addEventListener("keydown", go, true);
+                }
+                return;
+            }
+        }
+        const ctx = this.context();
+        if (!ctx) return;
+        if (!this.rainGain) {
+            this.rainGain = ctx.createGain();
+            this.rainGain.gain.value = 0;
+            this.rainGain.connect(this.out);
+        }
+        if (level > 0 && !this.rainSource) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.rainBuffer || (this.rainBuffer = this.rainNoise(ctx, 6));
+            src.loop = true;
+            src.connect(this.rainGain);
+            src.start();
+            this.rainSource = src;
+        }
+        this.rainGain.gain.setTargetAtTime(level * 0.9, ctx.currentTime, 0.6);
+        if (level <= 0 && this.rainSource) {
+            const src = this.rainSource;
+            this.rainSource = null;
+            setTimeout(() => src.stop(), 2500);
+        }
+    }
+
+    // Rain: a soft wash of filtered noise with drops ticking through it.
+    rainNoise(ctx, seconds) {
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let lo = 0;
+        for (let i = 0; i < d.length; i++) {
+            const n = Math.random() * 2 - 1;
+            lo = lo * 0.97 + n * 0.03;
+            d[i] = lo * 1.2 + (n - lo) * 0.06;
+            if (Math.random() < 90 / ctx.sampleRate) {
+                const amp = 0.05 + Math.random() * 0.2;
+                const len = 30 + Math.floor(Math.random() * 90);
+                for (let j = 0; j < len && i + j < d.length; j++) d[i + j] += amp * Math.sin(j * 0.9) * Math.exp(-j / (len * 0.25));
+            }
+        }
+        return buf;
     }
 
     play(name, opts = {}) {
@@ -385,6 +478,24 @@ export default class Sound {
         const out = this.env(ctx, t, 0.12, 0.2, 0.45, 0.55);
         src.connect(bp);
         bp.connect(out);
+        src.start(t);
+    }
+
+    _thunder(ctx, t) {
+        const dur = 3.2;
+        const src = this.noise(ctx, dur);
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(420, t);
+        lp.frequency.exponentialRampToValueAtTime(90, t + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.9, t + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.5, t + 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(this.out);
         src.start(t);
     }
 

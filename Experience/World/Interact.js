@@ -29,33 +29,7 @@ import KittenRain from "./KittenRain.js";
 // and pinned over them, right after the rail in the tab order; Enter or Space does what
 // a click does, Esc closes the bubbles. While a target is off screen or under a panel
 // its button is hidden, so the tab order never stops on something you cannot see.
-const LINES = {
-    here: [
-        "Hi, I'm Pandu! 👋 Thanks for stopping by my portfolio. Scroll down to see what I've been building.",
-        "I build web apps by day and 3D worlds in Blender and Roblox by night.",
-        "The cat runs this room. I just work here. 🐈",
-        "Like what you see? My contact details are at the bottom. Let's build something!",
-    ],
-    night: [
-        "Hi, I'm Pandu! 👋 Still up, as you can see. Thanks for visiting my portfolio!",
-        "Night is when the 3D renders happen. Scroll down to see a few.",
-        "Okay, okay, I'll go to bed soon. 😄",
-    ],
-    lying: [
-        "Oh, hi! 😴 Just resting my eyes. Thanks for visiting. Have a look around!",
-        "Five more minutes... the portfolio is all yours. 💤",
-    ],
-    busy: [
-        "Hi! 👋 Thanks for dropping by my portfolio!",
-        "Busy busy. Scroll on, there's more below!",
-    ],
-    woken: [
-        "Huh?! I wasn't asleep, I was... compiling. 😅",
-        "Oh! You're back. I was just debugging with my eyes closed.",
-    ],
-    about: ["Hey, that's me! 👋 A bit about who I am, right here."],
-    projects: ["My projects! Hang on, I'll take you there. 👉"],
-};
+// The owner's lines (by mood) and every label come from data/i18n.js.
 const HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.4 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.6 0 5.8 3.5 4.5 6.9-1.8 4.5-9.3 9.1-9.3 9.1z" fill="currentColor"/></svg>';
 const EXCLUDE = "a, button, input, .section, .jump-nav, .toggle-bar, .mini-view, .render-now, .speech, .preloader:not(.hidden)";
 const COVER_CHECK_MS = 250; // how often to test whether a panel covers a target
@@ -136,58 +110,59 @@ export default class Interact {
         const pc = room.roomChildren.pc;
         const screens = pc ? [pc.children[2], pc.children[3]].filter(Boolean) : [];
         const night = () => this.experience.theme.theme === "dark";
+        const t = (key) => this.experience.i18n.t(key);
         this.targets = [
             {
                 id: "guy", key: true,
-                label: () => (w.guy && w.guy.dozing() ? "Wake Pandu up" : "Say hi to Pandu"),
+                label: () => t(w.guy && w.guy.dozing() ? "target.guyWake" : "target.guy"),
                 meshes: () => [this.guyBox], ready: () => w.guy && w.guy.ready,
                 action: () => this.pokeGuy(),
             },
             {
                 id: "cat", key: true,
-                label: () => (w.cat && w.cat.sleeping ? "Wake the cat" : "Pet the cat"),
+                label: () => t(w.cat && w.cat.sleeping ? "target.catWake" : "target.cat"),
                 meshes: () => [this.catBox], ready: () => w.cat && w.cat.ready,
                 action: () => this.pokeCat(),
             },
             {
                 id: "lamp", key: true,
-                label: () => (room.deskLampOn ? "Turn the lamp off" : "Turn the lamp on"),
+                label: () => t(room.deskLampOn ? "target.lampOff" : "target.lampOn"),
                 meshes: () => [this.lampBox], ready: () => this.built(room.bedBody),
                 action: () => this.toggleLamp(),
             },
             {
                 id: "radio", key: true,
-                label: () => (this.experience.sound.music && this.experience.sound.music.playing ? "Pause the lofi radio" : "Play lofi radio"),
+                label: () => t(this.experience.sound.music && this.experience.sound.music.playing ? "target.radioPause" : "target.radioPlay"),
                 meshes: () => [w.radio && w.radio.body], ready: () => w.radio && w.radio.ready,
                 action: () => this.toggleRadio(),
             },
             {
                 id: "window", key: false,
-                label: () => (night() ? "Let the morning in" : "Wait for nightfall"),
+                label: () => t(night() ? "target.morning" : "target.night"),
                 meshes: () => [room.windowMesh], ready: () => this.built(room.roomChildren.body),
                 action: () => this.switchSky(),
             },
             {
                 id: "clock", key: true,
-                label: () => "What time is it there?",
+                label: () => t("target.clock"),
                 meshes: () => [room.clockFace], ready: () => this.built(room.roomChildren.clock),
                 action: () => this.tellTime(),
             },
             {
                 id: "screen", key: true,
-                label: () => "See Pandu's projects",
+                label: () => t("target.screen"),
                 meshes: () => screens, ready: () => this.built(pc) && !!w.pcScreen,
                 action: () => this.openProjects(),
             },
             {
                 id: "mailbox", key: true,
-                label: () => "Send Pandu a letter",
+                label: () => t("target.mailbox"),
                 meshes: () => [this.mailBox], ready: () => this.built(room.roomChildren.mailbox) && this.letter.ready,
                 action: () => this.sendLetter(),
             },
             {
                 id: "bird", key: false,
-                label: () => "Shoo!",
+                label: () => t("target.bird"),
                 meshes: () => this.birdBoxes || [],
                 ready: () => w.birds && w.birds.ready,
                 action: (mesh) => this.shoo(mesh),
@@ -583,7 +558,7 @@ export default class Interact {
     }
 
     say(key) {
-        const lines = LINES[key];
+        const lines = this.experience.i18n.lines(key);
         const i = this.lineIndex[key] || 0;
         this.lineIndex[key] = i + 1;
         this.type(lines[i % lines.length]);
@@ -612,9 +587,9 @@ export default class Interact {
     tellTime() {
         const room = this.room;
         const wib = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
-        const doing = wib < 6 ? "he's asleep (hopefully)" : wib < 9 ? "he's having breakfast" : wib < 18 ? "he's at work"
-            : wib < 22 ? "he's on a side project" : "he's rendering something in Blender";
-        this.type(`It's ${room.clockTime()} in Jakarta (WIB), so ${doing}.`, this.infoBubble, "Clock");
+        const i18n = this.experience.i18n;
+        const doing = i18n.t(wib < 6 ? "clock.asleep" : wib < 9 ? "clock.breakfast" : wib < 18 ? "clock.work" : wib < 22 ? "clock.side" : "clock.blender");
+        this.type(i18n.t("clock.line", { time: room.clockTime(), doing }), this.infoBubble, i18n.t("name.clock"));
         this.show(this.infoBubble, this.anchorAt((t) => room.clockFace.getWorldPosition(t)), 0);
         const sound = this.experience.sound;
         if (sound) sound.play("click");
@@ -628,7 +603,7 @@ export default class Interact {
         const sound = this.experience.sound;
         if (sound) sound.play("click");
         const mesh = screen.mesh;
-        this.type(LINES.projects[0], this.infoBubble, "Pandu");
+        this.type(this.experience.i18n.lines("projects")[0], this.infoBubble, "Pandu");
         this.show(this.infoBubble, this.anchorAt((t) => mesh.getWorldPosition(t)), 0);
         clearTimeout(this.projectJump);
         this.projectJump = setTimeout(() => {
@@ -658,7 +633,7 @@ export default class Interact {
         const cat = this.world.cat;
         if (!cat || !cat.ready || !this.kittens.start()) return;
         cat.poke();
-        this.type("Meow mode! 🐾", this.infoBubble, "Cat");
+        this.type(this.experience.i18n.t("meow"), this.infoBubble, this.experience.i18n.t("name.cat"));
         this.show(this.infoBubble, this.anchorAt((t) => cat.headPosition(t).setY(t.y + 0.25 * this.room.actualRoom.scale.x)), 0);
     }
 

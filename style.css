@@ -1303,6 +1303,8 @@ body.laser-on { cursor: none; }
 .sound-button[aria-expanded="true"] { background-color: color-mix(in srgb, var(--color-text) 8%, transparent); }
 .sound-button:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
 .sound-icon { display: grid; }
+/* EN / ID: the same round button, with the other language's code in it. */
+.lang-button { font-family: var(--font-display); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
 /* While the radio plays: three dancing bars instead of the speaker. */
 .sound-eq { display: none; align-items: flex-end; gap: 2px; height: 14px; }
 .sound-eq i { display: block; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: eq 0.9s var(--ease-out) infinite alternate; }

@@ -14,29 +14,42 @@
 // Notes are scheduled a little ahead on the audio clock (the usual look-ahead
 // scheduler), so timing does not depend on frame rate; with the tab hidden it looks
 // further ahead, since timers there run late.
+// Each track has its own feel, not just its own chords:
+//   tone     how open the dusty low-pass is (darker below ~3 kHz)
+//   swing    how late the off-beat eighths land (0 straight, 0.5 heavy shuffle)
+//   keys     electric-piano voice: "warm" (round), "dark" (soft, slow), "bright" (bell tines)
+//   drums    "boom" (classic boom-bap), "lazy" (sparse, laid back), "brush" (soft, 16th
+//            hats), "punch" (busier kick, harder snare)
+//   bass     "root" (roots and pushes), "long" (held notes), "walk" (walking line),
+//            "eighths" (driving eighths with octave jumps)
+//   lead     melody voice: "soft" (triangle), "muted" (filtered square), "bell", "pluck"
+//   crackle  vinyl level; rain: a rain bed under the track
 const TRACKS = [
     {
-        title: "Cat Nap", bpm: 74, dial: 0.15,
+        title: "Cat Nap", bpm: 74, dial: 0.15, tone: 5200, swing: 0.34, crackle: 0.11,
+        keys: "warm", drums: "boom", bass: "root", lead: "soft", density: 1,
         chords: [[52, 55, 59, 62], [55, 59, 60, 64], [53, 57, 60, 64], [53, 57, 59, 64]],
-        bass: [36, 33, 38, 31], scale: [72, 74, 76, 79, 81, 84, 86],
+        roots: [36, 33, 38, 31], scale: [72, 74, 76, 79, 81, 84, 86],
     },
     {
-        title: "Night Shift", bpm: 70, dial: 0.4,
+        title: "Night Shift", bpm: 66, dial: 0.4, tone: 2400, swing: 0.5, crackle: 0.2,
+        keys: "dark", drums: "lazy", bass: "long", lead: "muted", density: 0.7,
         chords: [[56, 60, 63, 67], [56, 60, 61, 65], [55, 60, 61, 65], [55, 60, 63, 70]],
-        bass: [41, 34, 39, 32], scale: [72, 75, 77, 79, 82, 84, 87],
+        roots: [41, 34, 39, 32], scale: [72, 75, 77, 79, 82, 84, 87],
     },
     {
-        title: "Window Rain", bpm: 78, dial: 0.65,
+        title: "Window Rain", bpm: 80, dial: 0.65, tone: 6500, swing: 0.22, crackle: 0.05, rain: true,
+        keys: "bright", drums: "brush", bass: "walk", lead: "bell", density: 1.2,
         chords: [[54, 57, 61, 64], [54, 57, 61, 62], [55, 59, 62, 66], [55, 61, 66, 71]],
-        bass: [38, 35, 40, 33], scale: [74, 76, 78, 81, 83, 86, 88],
+        roots: [38, 35, 40, 33], scale: [74, 76, 78, 81, 83, 86, 88],
     },
     {
-        title: "Render Queue", bpm: 82, dial: 0.9,
+        title: "Render Queue", bpm: 90, dial: 0.9, tone: 7800, swing: 0.14, crackle: 0.05,
+        keys: "warm", drums: "punch", bass: "eighths", lead: "pluck", density: 1.3,
         chords: [[55, 58, 62, 65], [51, 55, 58, 62], [56, 60, 63, 67], [56, 62, 67, 72]],
-        bass: [39, 36, 41, 34], scale: [75, 77, 79, 82, 84, 87, 89],
+        roots: [39, 36, 41, 34], scale: [75, 77, 79, 82, 84, 87, 89],
     },
 ];
-const SWING = 0.34; // off-beat eighths land this fraction of a 16th late
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
 const chance = (p) => Math.random() < p;
@@ -52,9 +65,8 @@ export default class Lofi {
         this.data = null;
     }
 
-    // The track playing, or the one coming up at the next bar.
     get title() {
-        return (this.pending || this.track).title;
+        return this.track.title;
     }
 
     onChange(fn) {
@@ -92,9 +104,18 @@ export default class Lofi {
 
         const dust = ctx.createBiquadFilter();
         dust.type = "lowpass";
-        dust.frequency.value = 5200;
+        dust.frequency.value = this.track.tone;
         dust.Q.value = 0.4;
         dust.connect(shaper);
+        this.dust = dust;
+
+        // Vinyl crackle and the rain bed, at each track's level.
+        this.crackleGain = ctx.createGain();
+        this.crackleGain.gain.value = this.track.crackle;
+        this.crackleGain.connect(out);
+        this.rainGain = ctx.createGain();
+        this.rainGain.gain.value = 0;
+        this.rainGain.connect(out);
 
         // Tonal bus through the wobbling tape delay.
         this.tonal = ctx.createGain();
@@ -166,7 +187,28 @@ export default class Lofi {
 
         this.noiseBuffer = this.noise(ctx, 2);
         this.crackleBuffer = this.crackle(ctx, 6);
-        this.applyTempo();
+        this.rainBuffer = this.rain(ctx, 5);
+        this.applyTrack();
+    }
+
+    // Rain on a window: a soft wash of filtered noise with drops ticking through it.
+    rain(ctx, seconds) {
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let lo = 0;
+        let hi = 0;
+        for (let i = 0; i < d.length; i++) {
+            const n = Math.random() * 2 - 1;
+            lo = lo * 0.985 + n * 0.015;
+            hi = n - lo;
+            d[i] = lo * 1.6 + hi * 0.05;
+            if (Math.random() < 60 / ctx.sampleRate) {
+                const amp = rand(0.08, 0.3);
+                const len = Math.floor(rand(30, 120));
+                for (let j = 0; j < len && i + j < d.length; j++) d[i + j] += amp * Math.sin(j * 0.9) * Math.exp(-j / (len * 0.25));
+            }
+        }
+        return buf;
     }
 
     impulse(ctx, seconds) {
@@ -203,10 +245,17 @@ export default class Lofi {
         return buf;
     }
 
-    applyTempo() {
-        this.beat = 60 / this.track.bpm;
+    // Tempo, tone, crackle and the rain bed for the current track.
+    applyTrack() {
+        const tr = this.track;
+        this.beat = 60 / tr.bpm;
         this.step16 = this.beat / 4;
         this.echo.delayTime.value = this.beat * 0.75;
+        const now = this.ctx.currentTime;
+        this.dust.frequency.setTargetAtTime(tr.tone, now, 0.05);
+        this.crackleGain.gain.setTargetAtTime(tr.crackle, now, 0.05);
+        this.rainGain.gain.setTargetAtTime(tr.rain ? 0.32 : 0, now, 0.3);
+        this.melodyIndex = null;
     }
 
     // ---- transport ----
@@ -221,7 +270,8 @@ export default class Lofi {
         this.out.gain.cancelScheduledValues(ctx.currentTime);
         this.out.gain.setValueAtTime(this.out.gain.value, ctx.currentTime);
         this.out.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.8);
-        this.startCrackle();
+        this.applyTrack();
+        this.startBeds();
         clearInterval(this.timer);
         this.timer = setInterval(() => this.schedule(), 25);
         this.schedule();
@@ -236,9 +286,9 @@ export default class Lofi {
         this.out.gain.setValueAtTime(this.out.gain.value, ctx.currentTime);
         this.out.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.35);
         clearInterval(this.timer);
-        const crackle = this.crackleSource;
-        this.crackleSource = null;
-        setTimeout(() => { if (crackle) crackle.stop(); }, 450);
+        const beds = this.beds || [];
+        this.beds = null;
+        setTimeout(() => beds.forEach((b) => b.stop()), 450);
         this.changed();
     }
 
@@ -248,28 +298,40 @@ export default class Lofi {
         return this.playing;
     }
 
-    // The next track, from the next bar (playing) or straight away (paused).
+    // The next track, straight away: a quick dip, the new track from its first bar.
     next() {
         this.index = (this.index + 1) % TRACKS.length;
-        if (this.playing) this.pending = TRACKS[this.index];
-        else {
-            this.track = TRACKS[this.index];
-            if (this.out) this.applyTempo();
+        this.track = TRACKS[this.index];
+        this.dial = this.track.dial;
+        if (this.out) {
+            if (this.playing) {
+                const now = this.ctx.currentTime;
+                const g = this.out.gain;
+                g.cancelScheduledValues(now);
+                g.setValueAtTime(g.value, now);
+                g.linearRampToValueAtTime(0, now + 0.18);
+                g.linearRampToValueAtTime(1, now + 0.9);
+                // Notes already queued play out under the dip.
+                this.step = 0;
+                this.nextTime = now + 0.22;
+                this.anchor = this.nextTime;
+            }
+            this.applyTrack();
         }
-        this.dial = TRACKS[this.index].dial;
         this.changed();
     }
 
-    startCrackle() {
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.crackleBuffer;
-        src.loop = true;
-        const g = this.ctx.createGain();
-        g.gain.value = 0.11;
-        src.connect(g);
-        g.connect(this.out);
-        src.start();
-        this.crackleSource = src;
+    // Looping beds under the music: vinyl crackle and rain (silent unless the track
+    // has rain).
+    startBeds() {
+        this.beds = [[this.crackleBuffer, this.crackleGain], [this.rainBuffer, this.rainGain]].map(([buffer, dest]) => {
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            src.connect(dest);
+            src.start();
+            return src;
+        });
     }
 
     // ---- scheduling ----
@@ -287,42 +349,69 @@ export default class Lofi {
         const pos = step % 16;
         if (pos === 0) this.newBar(step / 16, t);
         const bar = this.bar;
-        // Swing the off-beat eighths.
-        const at = pos % 4 === 2 ? t + SWING * this.step16 : t;
+        const tr = this.track;
+        // Swing the off-beat eighths (and, lightly, the odd sixteenths).
+        const at = pos % 4 === 2 ? t + tr.swing * this.step16 : pos % 2 === 1 ? t + tr.swing * 0.3 * this.step16 : t;
 
-        if (!this.breakBar) {
-            if (this.kicks.includes(pos)) this.kick(at, pos === 0 ? 1 : 0.8);
-            if (pos === 4 || pos === 12) this.snare(at, 1);
-            if (pos === 15 && chance(0.25)) this.snare(at, 0.28);
-            if (pos % 2 === 0) {
-                const open = pos === 14 && bar % 4 === 3;
-                this.hat(at, open ? 0.7 : pos % 4 === 0 ? 0.75 : rand(0.4, 0.6), open);
-            } else if (chance(0.12)) this.hat(at, 0.25, false);
-        }
+        if (!this.breakBar) this.drumStep(tr.drums, pos, bar, at);
 
-        const chord = this.track.chords[bar % 4];
-        const root = this.track.bass[bar % 4];
+        const chord = tr.chords[bar % 4];
+        const root = tr.roots[bar % 4];
+        const nextRoot = tr.roots[(bar + 1) % 4];
         // Chords: struck on the one, sometimes again on the and of three.
         if (pos === 0) this.chord(chord, at, this.beat * (this.restrike ? 2.4 : 3.9), 1);
         if (pos === 10 && this.restrike) this.chord(chord, at, this.beat * 1.5, 0.7);
-        // Bass: root on the one, a push on the and of three, sometimes a walk up.
+        this.bassStep(tr.bass, pos, root, nextRoot, at);
+        // Melody: a few notes, mostly on eighths, more in the second half of a phrase.
+        if (pos % 2 === 0 && !this.breakBar && chance(this.density * tr.density)) this.melody(at);
+    }
+
+    drumStep(style, pos, bar, at) {
+        const kicks = style === "punch" ? [0, 3, 8, 10] : style === "lazy" ? [0, 7] : this.kicks;
+        if (kicks.includes(pos)) this.kick(at, pos === 0 ? 1 : 0.8, style === "punch" ? 1.15 : 1);
+        if (style === "lazy") {
+            // Snare only on three, hats on the quarters.
+            if (pos === 8) this.snare(at, 0.85, 0.7);
+            if (pos % 4 === 0) this.hat(at, 0.5, false);
+            if (pos === 14 && chance(0.3)) this.hat(at, 0.4, true);
+            return;
+        }
+        if (pos === 4 || pos === 12) this.snare(at, style === "punch" ? 1.2 : style === "brush" ? 0.6 : 1, style === "brush" ? 1.6 : 1);
+        if (pos === 15 && chance(0.25)) this.snare(at, 0.28);
+        if (style === "brush") {
+            // Soft sixteenth hats, accent on the beat.
+            this.hat(at, pos % 4 === 0 ? 0.6 : rand(0.25, 0.45), false);
+            return;
+        }
+        if (pos % 2 === 0) {
+            const open = pos === 14 && bar % 4 === 3;
+            this.hat(at, open ? 0.7 : pos % 4 === 0 ? 0.75 : rand(0.4, 0.6), open);
+        } else if (chance(style === "punch" ? 0.3 : 0.12)) this.hat(at, 0.3, false);
+    }
+
+    bassStep(style, pos, root, nextRoot, at) {
+        if (style === "long") {
+            if (pos === 0) this.bass(root, at, this.beat * 3.6, 1);
+            return;
+        }
+        if (style === "walk") {
+            // A note a beat, walking toward the next bar's root.
+            const line = [root, root + 4, root + 7, nextRoot - 1];
+            if (pos % 4 === 0) this.bass(line[pos / 4], at, this.beat * 0.9, pos === 0 ? 1 : 0.75);
+            return;
+        }
+        if (style === "eighths") {
+            if (pos % 2 === 0) this.bass(pos % 8 === 6 ? root + 12 : root, at, this.beat * 0.42, pos % 4 === 0 ? 1 : 0.7);
+            return;
+        }
+        // Root on the one, a push on the and of three, sometimes a step up into the next.
         if (pos === 0) this.bass(root, at, this.beat * 1.6, 1);
         if (pos === 10) this.bass(chance(0.3) ? root + 7 : root, at, this.beat * 1.1, 0.8);
-        if (pos === 14 && chance(0.35)) this.bass(this.track.bass[(bar + 1) % 4] - 1, at, this.beat * 0.4, 0.6);
-        // Melody: a few notes, mostly on eighths, more in the second half of a phrase.
-        if (pos % 2 === 0 && !this.breakBar && chance(this.density)) this.melody(at);
+        if (pos === 14 && chance(0.35)) this.bass(nextRoot - 1, at, this.beat * 0.4, 0.6);
     }
 
     newBar(bar, t) {
         this.bar = bar;
-        // Track change lands on the bar line.
-        if (this.pending) {
-            this.track = this.pending;
-            this.pending = null;
-            this.applyTempo();
-            this.anchor = t;
-            this.melodyIndex = null;
-        }
         this.kicks = chance(0.65) ? [0, 10] : chance(0.5) ? [0, 7, 10] : [0, 3, 10];
         this.restrike = chance(0.45);
         // Every sixteen bars, now and then, the drums drop out for a bar.
@@ -358,19 +447,23 @@ export default class Lofi {
     // Electric piano: a sine body, a soft triangle, and a bell-like tine that fades
     // fast. Notes are strummed a few ms apart.
     chord(notes, t, length, vel) {
+        const voice = this.track.keys;
+        const attack = voice === "dark" ? 0.035 : 0.008;
+        const body = voice === "dark" ? 0.6 : 0.25; // triangle under the sine
+        const tineLevel = voice === "bright" ? 0.05 : voice === "dark" ? 0.006 : 0.02;
         notes.forEach((n, i) => {
-            const at = t + i * rand(0.006, 0.018);
+            const at = t + i * rand(0.006, voice === "dark" ? 0.04 : 0.018);
             const end = at + length;
             const v = vel * rand(0.75, 1);
-            const g = this.env(at, 0.008, 0.075 * v, 1.1, 0.4, end);
+            const g = this.env(at, attack, 0.075 * v, 1.1, 0.4, end);
             g.connect(this.keys);
             const detune = rand(-5, 5);
             this.osc("sine", hz(n), at, end, g, detune);
             const soft = this.ctx.createGain();
-            soft.gain.value = 0.25;
+            soft.gain.value = body;
             soft.connect(g);
             this.osc("triangle", hz(n), at, end, soft, detune);
-            const tine = this.env(at, 0.004, 0.02 * v, 0.35, 0.05, at + 0.4);
+            const tine = this.env(at, 0.004, tineLevel * v, 0.35, 0.05, at + 0.4);
             tine.connect(this.keys);
             this.osc("sine", hz(n) * 4.01, at, at + 0.4, tine);
         });
@@ -398,9 +491,36 @@ export default class Lofi {
         const move = [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)];
         this.melodyIndex = Math.min(scale.length - 1, Math.max(0, this.melodyIndex + move));
         const note = scale[this.melodyIndex] - 12;
-        const length = this.beat * (chance(0.3) ? 1 : 0.5);
+        const voice = this.track.lead;
+        const length = this.beat * (voice === "pluck" ? 0.25 : chance(0.3) ? 1 : 0.5);
         const end = t + length;
-        const g = this.env(t, 0.01, 0.07 * rand(0.7, 1), 0.4, 0.3, end);
+        const v = rand(0.7, 1);
+        if (voice === "bell") {
+            // Bell: sine partials that ring on after the note.
+            const g = this.env(t, 0.004, 0.06 * v, 1.2, 0.05, end + 0.6);
+            g.connect(this.lead);
+            [[1, 1], [2.76, 0.35], [5.4, 0.12]].forEach(([ratio, level]) => {
+                const k = this.ctx.createGain();
+                k.gain.value = level;
+                k.connect(g);
+                this.osc("sine", hz(note + 12) * ratio, t, end + 0.6, k);
+            });
+            return;
+        }
+        if (voice === "muted" || voice === "pluck") {
+            // Muted: a square through a low filter. Pluck: a saw with a filter that snaps shut.
+            const f = this.ctx.createBiquadFilter();
+            f.type = "lowpass";
+            f.Q.value = voice === "pluck" ? 4 : 0.7;
+            f.frequency.setValueAtTime(voice === "pluck" ? 3200 : 900, t);
+            f.frequency.exponentialRampToValueAtTime(voice === "pluck" ? 400 : 700, t + 0.2);
+            const g = this.env(t, 0.006, (voice === "pluck" ? 0.05 : 0.045) * v, 0.3, 0.3, end);
+            f.connect(g);
+            g.connect(this.lead);
+            this.osc(voice === "pluck" ? "sawtooth" : "square", hz(note), t, end, f);
+            return;
+        }
+        const g = this.env(t, 0.01, 0.07 * v, 0.4, 0.3, end);
         g.connect(this.lead);
         this.osc("triangle", hz(note), t, end, g);
         const sine = this.ctx.createGain();
@@ -409,10 +529,10 @@ export default class Lofi {
         this.osc("sine", hz(note) * 2, t, end, sine);
     }
 
-    kick(t, vel) {
+    kick(t, vel, punch = 1) {
         const o = this.ctx.createOscillator();
         o.type = "sine";
-        o.frequency.setValueAtTime(130, t);
+        o.frequency.setValueAtTime(130 * punch, t);
         o.frequency.exponentialRampToValueAtTime(46, t + 0.12);
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, t);
@@ -442,8 +562,9 @@ export default class Lofi {
         src.stop(t + decay + 0.05);
     }
 
-    snare(t, vel) {
-        this.noiseHit(t, "bandpass", 1800, 0.7, 0.42 * vel, 0.2);
+    // ring: 1 a tight snare, higher a longer, brushier tail.
+    snare(t, vel, ring = 1) {
+        this.noiseHit(t, "bandpass", ring > 1 ? 2600 : 1800, ring > 1 ? 0.5 : 0.7, 0.42 * vel, 0.2 * ring);
         const o = this.ctx.createOscillator();
         o.type = "triangle";
         o.frequency.setValueAtTime(200, t);

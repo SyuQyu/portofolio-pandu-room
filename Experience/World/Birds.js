@@ -122,7 +122,17 @@ export default class Birds {
         this.birds.forEach((b) => this.experience.world.environment.collectMaterials(b.root));
         // Land on the walls once the intro has built the room.
         const appear = () => {
-            this.birds.forEach((b, i) => GSAP.to(b.root.scale, { x: SIZE, y: SIZE, z: SIZE, duration: 0.4, delay: 0.5 + i * 0.25, ease: "back.out(2)" }));
+            this.birds.forEach((b, i) => {
+                // Raining already: they are out of sight, under cover.
+                if (this.sheltering) {
+                    b.root.scale.setScalar(SIZE);
+                    b.root.visible = false;
+                    b.state = "gone";
+                    b.back = 2;
+                    return;
+                }
+                GSAP.to(b.root.scale, { x: SIZE, y: SIZE, z: SIZE, duration: 0.4, delay: 0.5 + i * 0.25, ease: "back.out(2)" });
+            });
             this.ready = true;
         };
         const preloader = this.experience.preloader;
@@ -164,6 +174,13 @@ export default class Birds {
         return true;
     }
 
+    // Rain: every bird off to shelter (and back, one by one, once it stops).
+    setSheltering(on) {
+        this.sheltering = on;
+        if (on && this.ready) this.birds.forEach((b, i) => setTimeout(() => this.shoo(b), i * 400));
+        else this.birds.forEach((b) => { if (b.state === "gone") b.back = rand(1.5, 5); });
+    }
+
     // Back from wherever it went, to a free spot on a wall.
     comeBack(b) {
         const wall = WALLS[Math.floor(Math.random() * WALLS.length)];
@@ -194,7 +211,8 @@ export default class Birds {
         this.birds.forEach((b) => {
             if (b.state !== "gone") return;
             b.back -= dt;
-            if (b.back <= 0) this.comeBack(b);
+            // While it rains they stay under cover.
+            if (b.back <= 0 && !this.sheltering) this.comeBack(b);
         });
         if (this.reduceMotion) return;
         if (!this.anyOnScreen()) return;

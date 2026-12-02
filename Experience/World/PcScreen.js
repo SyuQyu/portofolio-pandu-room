@@ -159,7 +159,7 @@ export default class PcScreen {
         g.fillStyle = C.text;
         g.font = "600 13px 'Mona Sans', system-ui, sans-serif";
         g.textBaseline = "middle";
-        const tab = this.phase === "projects" ? "Selected work" : this.phase === "results" || this.phase === "loading" ? this.clip(g, this.query, 150) : "seek";
+        const tab = this.phase === "projects" ? this.experience.i18n.t("screen.title") : this.phase === "results" || this.phase === "loading" ? this.clip(g, this.query, 150) : "seek";
         g.fillText(tab, 88, 22);
         g.fillStyle = C.url;
         this.round(g, 12, 44, W - 24, 26, 13);
@@ -205,7 +205,7 @@ export default class PcScreen {
     drawProjects(g) {
         g.fillStyle = C.text;
         g.font = "800 24px 'Hubot Sans', 'Mona Sans', system-ui, sans-serif";
-        g.fillText("Selected work", 28, 104);
+        g.fillText(this.experience.i18n.t("screen.title"), 28, 104);
         const accents = ["#e5a1aa", "#7ad0ac", "#8395cd", "#e0b43a"];
         const w = (W - 28 * 2 - 16) / 2;
         this.projects.forEach((title, i) => {

@@ -45,12 +45,13 @@ export default class MiniView {
         this.sections = [...document.querySelectorAll(".section")];
         this.resize();
         window.addEventListener("resize", () => this.resize());
+        this.experience.i18n.on("change", () => this.setFolded(this.folded));
     }
 
     setFolded(folded, remember) {
         this.folded = folded;
         this.el.classList.toggle("is-folded", folded);
-        this.el.setAttribute("aria-label", folded ? "Show the room preview" : "Hide the room preview");
+        this.el.setAttribute("aria-label", this.experience.i18n.t(folded ? "mini.show" : "mini.hide"));
         this.el.setAttribute("aria-pressed", String(!folded));
         if (remember) {
             try { localStorage.setItem(STORE, folded ? "1" : "0"); } catch (e) { /* storage blocked */ }

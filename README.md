@@ -12,6 +12,8 @@ npm run build    # static output in dist/
 
 ## Where things live
 
+- `data/i18n.js` and `data/portfolio.id.js` - English / Indonesian (EN-ID button by the theme toggle; Indonesian-language browsers start in Indonesian). UI strings and the owner's lines are in i18n.js, the Indonesian portfolio text in portfolio.id.js (same shape as portfolio.js).
+- `Experience/World/Weather.js` - clear, rain or storm (cloud button): rain streaks in a vertex shader, veiled light, rain and thunder sounds, lightning.
 - `data/portfolio.js` - all copy: profile, experience, education, skills, selected work, Roblox worlds, 3D renders, contact.
 - `data/projects.json` - GitHub project catalogue (curated list from the old site).
 - `data/render.js` - turns the data into the four panels (About, Experience, My Work, Contact).

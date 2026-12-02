@@ -58,7 +58,7 @@ export default class World extends EventEmitter{
     async spawnActors() {
         if (this.spawning) return;
         this.spawning = true;
-        const { Cat, Guy, Birds, PcScreen, Interact, Laser, Radio } = await import("./Actors.js");
+        const { Cat, Guy, Birds, PcScreen, Interact, Laser, Radio, Weather } = await import("./Actors.js");
         this.cat = new Cat();
         this.guy = new Guy();
         this.birds = new Birds();
@@ -69,6 +69,8 @@ export default class World extends EventEmitter{
         this.laser = new Laser(this.experience, this.room);
         // The lofi radio's place in the room, on the low table.
         this.radio = new Radio(this.experience, this.room);
+        // Clear, rain or storm (the cloud button by the theme toggle).
+        this.weather = new Weather(this.experience, this);
         this.interact = new Interact(this);
     }
 
@@ -107,6 +109,9 @@ export default class World extends EventEmitter{
         }
         if (this.radio) {
             this.radio.update(this.experience.sound && this.experience.sound.music);
+        }
+        if (this.weather) {
+            this.weather.update();
         }
         if (this.interact) {
             this.interact.tick();

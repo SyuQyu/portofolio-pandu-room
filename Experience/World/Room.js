@@ -20,6 +20,8 @@ export default class Room {
         };
 
         this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // How rainy it is outside (0..1, Weather.js): greys the window.
+        this.rainy = 0;
 
         this.setModel();
         this.setLamps();
@@ -188,6 +190,7 @@ export default class Room {
         this.windowSky = {
             day: { color: new THREE.Color("#d3e3f6"), emissive: new THREE.Color("#c4d8f3"), intensity: 0.7 },
             night: { color: new THREE.Color("#141b44"), emissive: new THREE.Color("#4e66c4"), intensity: 0.38 },
+            rain: { color: new THREE.Color("#8792a6"), emissive: new THREE.Color("#7b879c") },
         };
         body.traverse((node) => {
             if (!node.isMesh || !node.material || node.material.name !== "Glass Simple") return;
@@ -388,10 +391,17 @@ export default class Room {
             this.secondMaterial.emissiveIntensity = 0.4 * glow;
         }
         if (this.windowGlass) {
-            const { day, night } = this.windowSky;
+            const { day, night, rain } = this.windowSky;
             this.windowGlass.color.lerpColors(day.color, night.color, glow);
             this.windowGlass.emissive.lerpColors(day.emissive, night.emissive, glow);
             this.windowGlass.emissiveIntensity = day.intensity + (night.intensity - day.intensity) * glow;
+            // Rain greys the sky in the window (Weather.js sets rainy, 0..1).
+            const r = this.rainy || 0;
+            if (r > 0) {
+                this.windowGlass.color.lerp(rain.color, r * (1 - glow * 0.6));
+                this.windowGlass.emissive.lerp(rain.emissive, r * (1 - glow * 0.6));
+                this.windowGlass.emissiveIntensity *= 1 - 0.45 * r;
+            }
         }
 
         // Light distances/intensities don't inherit the parent scale, so scale
