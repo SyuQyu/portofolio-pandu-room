@@ -155,6 +155,14 @@ export default class Interact {
                 action: () => this.openProjects(),
             },
             {
+                // The wall frames: the 3D renders gallery hangs its pictures in them.
+                id: "frames", key: true,
+                label: () => t("target.frames"),
+                meshes: () => (room.roomChildren.painting ? room.roomChildren.painting.children.filter((m) => m.isMesh) : []),
+                ready: () => this.built(room.roomChildren.painting),
+                action: () => this.openRenders(),
+            },
+            {
                 id: "mailbox", key: true,
                 label: () => t("target.mailbox"),
                 meshes: () => [this.mailBox], ready: () => this.built(room.roomChildren.mailbox) && this.letter.ready,
@@ -619,6 +627,17 @@ export default class Interact {
             const nav = this.experience.controls && this.experience.controls.navigation;
             if (nav) nav.jumpTo("work-selected");
         }, 1900);
+    }
+
+    // Off to "3D renders": the camera moves in on the frames and scrolling hangs each
+    // render in them (RenderFrames.js). Already there: nothing to do.
+    openRenders() {
+        const controls = this.experience.controls;
+        if (!controls || (controls.renderFrames && controls.renderFrames.active)) return;
+        this.closeBubbles();
+        const sound = this.experience.sound;
+        if (sound) sound.play("click");
+        if (controls.navigation) controls.navigation.jumpTo("work-renders");
     }
 
     sendLetter() {
