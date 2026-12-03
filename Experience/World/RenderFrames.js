@@ -78,15 +78,16 @@ export default class RenderFrames {
 
     setTriggers() {
         const scrub = reduceMotion ? true : 1;
-        // In: while the steps' top rises from 25% to 25% above the screen, so the heading
-        // above has scrolled away before the panel thins out. Out: while their bottom rises
+        // In: while the steps' top rises from 25% to just above the screen, so the heading
+        // above has scrolled away before the panel thins out, and the first render is
+        // still the one crossing the middle when the camera arrives. Out: while their bottom rises
         // from just below the screen to 75%, so the next heading arrives over a panel that
         // is solid again. Navigation lands "3D renders" jumps at the end of the In range.
         GSAP.to(this.controls.focus, {
             inP: 1,
             ease: "sine.inOut",
             onUpdate: () => this.onFocus(),
-            scrollTrigger: { trigger: ".renders", start: "top 25%", end: "top -25%", scrub },
+            scrollTrigger: { trigger: ".renders", start: "top 25%", end: "top -5%", scrub },
         });
         GSAP.to(this.controls.focus, {
             outP: 1,
@@ -102,12 +103,13 @@ export default class RenderFrames {
             end: "bottom 60%",
             onToggle: (self) => (self.isActive ? this.enter() : this.leave()),
         });
-        // Each render takes its frame while it crosses the middle of the screen.
+        // Each render takes its frame while it crosses the middle of the screen (one at
+        // a time: the steps are taller than the gap between these lines).
         this.figures.forEach((figure) => {
             ScrollTrigger.create({
                 trigger: figure,
-                start: "top 60%",
-                end: "bottom 40%",
+                start: "top 50%",
+                end: "bottom 50%",
                 onToggle: (self) => { if (self.isActive) this.show(figure); },
             });
         });
@@ -124,7 +126,7 @@ export default class RenderFrames {
         this.active = true;
         // Coming back up from below lands on the last steps, not the first: hang the
         // render of each kind that was last passed, and frame the current one.
-        const line = window.innerHeight * 0.6;
+        const line = window.innerHeight * 0.5;
         const passed = this.figures.filter((f) => f.getBoundingClientRect().top <= line);
         const current = passed[passed.length - 1] || this.figures[0];
         ["wide", "tall"].forEach((kind) => {

@@ -82,10 +82,11 @@ export default class Navigation {
         if (key === "home") return 0;
         const vh = window.innerHeight;
         // 3D renders live on the wall: land where the camera is fully on the frames
-        // (the end of RenderFrames' "In" range, steps' top 25% above the screen).
+        // (just past the end of RenderFrames' "In" range, steps' top 5% above the screen),
+        // with the first render still on the middle line.
         if (key === "work-renders") {
             const steps = document.querySelector(".renders");
-            if (steps) return this.docTop(steps) + vh * 0.3;
+            if (steps) return this.docTop(steps) + vh * 0.08;
         }
         if (WORK_PARTS.includes(key)) {
             const el = document.getElementById(key);
