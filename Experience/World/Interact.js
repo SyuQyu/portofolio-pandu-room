@@ -598,6 +598,15 @@ export default class Interact {
     openProjects() {
         const screen = this.world.pcScreen;
         if (!screen) return;
+        // Big landscape screen: fly in and show the work list on the monitor itself
+        // (data/cases.js). It cancels the event when it does.
+        const onMonitor = new CustomEvent("room:work-on-screen", { cancelable: true });
+        if (!window.dispatchEvent(onMonitor)) {
+            this.closeBubbles();
+            const sound = this.experience.sound;
+            if (sound) { sound.play("click"); sound.play("whoosh", { delay: 0.15 }); }
+            return;
+        }
         const titles = [...document.querySelectorAll("#projects .card-title")].map((el) => el.textContent.trim()).filter(Boolean);
         screen.showProjects(titles.length ? titles : ["Selected work"], 6);
         const sound = this.experience.sound;

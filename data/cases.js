@@ -26,6 +26,8 @@ export function setupCases({ lenis, screen = () => null }) {
     let current = null;
     let opener = null;
     let focus = null; // the monitor, while the case is on it
+    let fromList = false; // the case was picked from the monitor's work list
+    const LIST = "\u0000list";
 
     // Lay the dialog over the monitor's screen (CSS pixels from the camera).
     const place = () => {
@@ -39,7 +41,53 @@ export function setupCases({ lenis, screen = () => null }) {
         });
     };
 
+    // Browser bar on top of the screen: dots, the page's address, and (in a case opened
+    // from the monitor's list) a way back to the list.
+    const bar = (url, back) => {
+        const T = i18n.table(i18n.lang);
+        return `
+            <div class="case-bar">
+                <span class="case-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                ${back ? `<button class="case-back" type="button" data-case-list>
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    ${esc(T("case.back"))}</button>` : ""}
+                <span class="case-url" aria-hidden="true">${esc(location.host)}/${esc(url)}</span>
+            </div>`;
+    };
+    const closeButton = (T) => `
+                <button class="case-close" type="button" aria-label="${esc(T("case.close"))}">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>`;
+
+    // The work list, as the monitor's page: every selected project with a case study.
+    const renderList = () => {
+        const T = i18n.table(i18n.lang);
+        const works = content(i18n.lang).selectedWork.filter((w) => w.case);
+        dialog.innerHTML = `
+            ${bar("#work-selected", false)}
+            <div class="case-inner" data-lenis-prevent>
+                ${closeButton(T)}
+                <div class="case-body">
+                    <h2 class="case-title" id="case-title">${esc(T("screen.title"))}</h2>
+                    <p class="section-lead">${esc(T("case.pickLead"))}</p>
+                    <ul class="case-picks">
+                        ${works.map((w) => `
+                        <li><button class="case-pick" type="button" data-case="${esc(w.id)}">
+                            <img src="${esc(w.image)}" alt="" width="320" height="200" loading="lazy">
+                            <span class="case-pick-text">
+                                <span class="card-kicker">${esc(w.client)}</span>
+                                <span class="case-pick-name">${esc(w.name)}</span>
+                                <span class="case-pick-summary">${esc(w.summary)}</span>
+                            </span>
+                        </button></li>`).join("")}
+                    </ul>
+                </div>
+            </div>`;
+        dialog.querySelector(".case-close").addEventListener("click", () => close());
+    };
+
     const render = () => {
+        if (current === LIST) return renderList();
         const T = i18n.table(i18n.lang);
         const w = content(i18n.lang).selectedWork.find((x) => x.id === current);
         if (!w) return;
@@ -51,14 +99,9 @@ export function setupCases({ lenis, screen = () => null }) {
         ].filter(Boolean).join("");
         const list = c.built || c.features;
         dialog.innerHTML = `
-            <div class="case-bar" aria-hidden="true">
-                <span class="case-dots"><i></i><i></i><i></i></span>
-                <span class="case-url">${esc(location.host)}/#case-${esc(w.id)}</span>
-            </div>
+            ${bar(`#case-${w.id}`, fromList)}
             <div class="case-inner" data-lenis-prevent>
-                <button class="case-close" type="button" aria-label="${esc(T("case.close"))}">
-                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                </button>
+                ${closeButton(T)}
                 <img class="case-image" src="${esc(w.image)}" alt="${esc(w.alt)}" width="1600" height="1000">
                 <div class="case-body">
                     <p class="card-kicker">${esc(w.client)}</p>
@@ -77,15 +120,19 @@ export function setupCases({ lenis, screen = () => null }) {
         dialog.querySelector(".case-close").addEventListener("click", () => close());
     };
 
-    const open = (id, from) => {
-        if (!content(i18n.lang).selectedWork.some((x) => x.id === id)) return;
-        current = id;
-        opener = from || document.activeElement;
-        render();
+    // id: a case, or LIST for the work list (only on the monitor).
+    const open = (id, from, onMonitorOnly = false) => {
+        if (id !== LIST && !content(i18n.lang).selectedWork.some((x) => x.id === id)) return false;
         const wasOpen = dialog.open;
+        const f = !wasOpen && screen();
+        const onScreen = !!(f && f.available());
+        if (onMonitorOnly && !onScreen && !wasOpen) return false;
+        fromList = id === LIST || (wasOpen && (current === LIST || fromList));
+        current = id;
+        if (!wasOpen) opener = from || document.activeElement;
+        render();
         if (!wasOpen) {
-            const f = screen();
-            if (f && f.available()) {
+            if (onScreen) {
                 focus = f;
                 dialog.classList.add("on-screen", "arriving");
                 document.body.classList.add("case-focus");
@@ -98,10 +145,12 @@ export function setupCases({ lenis, screen = () => null }) {
             dialog.showModal();
         }
         dialog.querySelector(".case-inner").scrollTop = 0;
-        dialog.querySelector(".case-close").focus({ preventScroll: true });
+        const first = dialog.querySelector(id === LIST ? ".case-pick" : fromList ? ".case-back" : ".case-close");
+        (first || dialog.querySelector(".case-close")).focus({ preventScroll: true });
         const l = lenis();
         if (l) l.stop();
-        history.replaceState(null, "", `#case-${id}`);
+        history.replaceState(null, "", id === LIST ? location.pathname + location.search : `#case-${id}`);
+        return true;
     };
 
     const close = () => {
@@ -110,6 +159,7 @@ export function setupCases({ lenis, screen = () => null }) {
 
     dialog.addEventListener("close", () => {
         current = null;
+        fromList = false;
         if (focus) {
             focus.leave();
             focus = null;
@@ -129,10 +179,23 @@ export function setupCases({ lenis, screen = () => null }) {
     });
 
     document.addEventListener("click", (e) => {
-        const btn = e.target.closest && e.target.closest("[data-case]");
+        if (!e.target.closest) return;
+        if (e.target.closest("[data-case-list]")) {
+            e.preventDefault();
+            open(LIST);
+            return;
+        }
+        const btn = e.target.closest("[data-case]");
         if (!btn) return;
         e.preventDefault();
         open(btn.dataset.case, btn);
+    });
+
+    // The room's monitor was clicked (Experience/World/Interact.js): show the work list on
+    // it. Cancelling the event tells the room it was handled; where the monitor can't be
+    // read (phones, portrait), it isn't, and the room scrolls to the work section instead.
+    window.addEventListener("room:work-on-screen", (e) => {
+        if (open(LIST, document.activeElement, true)) e.preventDefault();
     });
 
     i18n.on("change", () => { if (current) render(); });

@@ -1569,6 +1569,55 @@ body.laser-on { cursor: none; }
 .case-dialog.on-screen .case-inner { flex: 1; min-height: 0; max-height: none; }
 .case-dialog.on-screen .case-close { top: 10px; right: 10px; width: 34px; height: 34px; }
 .case-dialog.on-screen .case-image { aspect-ratio: 16 / 7; }
+/* Back to the list, in the bar of a case picked from it. */
+.case-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 6px;
+  font: inherit;
+  color: var(--color-text);
+  background: none;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.case-back:hover { background-color: var(--color-background); }
+.case-back:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+/* The work list the monitor shows when it is clicked. */
+.case-picks { display: grid; gap: 12px; margin: 22px 0 0; padding: 0; list-style: none; }
+.case-pick {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.case-pick:hover { background-color: color-mix(in srgb, var(--color-text) 5%, var(--color-background)); border-color: color-mix(in srgb, var(--color-text) 30%, transparent); }
+.case-pick:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.case-pick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; }
+.case-pick-text { display: grid; gap: 4px; min-width: 0; }
+.case-pick .card-kicker { margin: 0; }
+.case-pick-name { font-family: var(--font-display); font-stretch: 115%; font-size: 19px; line-height: 1.2; }
+.case-pick-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 body.case-focus .page { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 .page { transition: opacity 0.4s 0.5s; }
 
