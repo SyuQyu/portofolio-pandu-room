@@ -183,6 +183,7 @@ export const selectedWork = [
         image: "/image/work/mitra-kawan-bersama.webp",
         alt: "PT Mitra Kawan Bersama home page with an excavator and truck hero.",
         live: "https://www.mitrakawanbersama.com/",
+        embed: true, // its headers allow showing it in a frame (the monitor's live preview)
         case: {
             context: "PT Mitra Kawan Bersama rents out heavy equipment and supports construction work. Its company site presents the services and invites visitors to ask for a consultation.",
             stack: ["Next.js"],
@@ -239,6 +240,7 @@ export const selectedWork = [
         image: "/image/work/company-profile-mni.webp",
         alt: "PT Mega Nusa Indonesia home page above a site photograph.",
         live: "https://company-profile-mni.vercel.app/",
+        embed: true, // its headers allow showing it in a frame (the monitor's live preview)
         source: "https://github.com/SyuQyu/company-profile-mni",
         case: {
             context: "PT Mega Nusa Indonesia is a mechanical, electrical, plumbing and VAC contractor. This is its company profile site, in Indonesian.",

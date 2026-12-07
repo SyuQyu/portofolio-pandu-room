@@ -1618,6 +1618,239 @@ body.laser-on { cursor: none; }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* ---- Case study, read like a small app (data/cases.js) ---- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The parts come in one after another (--i orders them); prev / next slide in. */
+.case-enter > *, .case-enter .case-picks > li, .case-panel > *, .case-panel > ol > li, .case-panel > ul > li {
+  animation: case-part 0.42s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.case-enter.from-right { animation: case-from-right 0.38s var(--ease-out) both; }
+.case-enter.from-left { animation: case-from-left 0.38s var(--ease-out) both; }
+@keyframes case-part { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes case-from-right { from { opacity: 0; translate: 28px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes case-from-left { from { opacity: 0; translate: -28px 0; } to { opacity: 1; translate: 0 0; } }
+/* Screenshot: a button that enlarges it. */
+.case-shot {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.case-shot .case-image { transition: scale 0.5s var(--ease-out); }
+.case-shot:hover .case-image { scale: 1.025; }
+.case-shot:focus-visible { outline: 2px solid var(--color-text); outline-offset: -4px; }
+.case-zoom {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background-color: color-mix(in srgb, var(--color-text) 88%, var(--color-background));
+  cursor: zoom-out;
+  animation: case-part 0.25s var(--ease-out) both;
+}
+.case-zoom[hidden] { display: none; }
+.case-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+.case-inner:has(.case-zoom:not([hidden])) { overflow: hidden; }
+.case-count { font-variant-numeric: tabular-nums; }
+/* Tabs. */
+.case-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 26px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  background-color: color-mix(in srgb, var(--color-text) 6%, var(--color-background));
+  border-radius: 999px;
+}
+.case-tab {
+  flex: none;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s;
+}
+.case-tab:hover { color: var(--color-text); }
+.case-tab[aria-selected="true"] {
+  color: var(--color-text);
+  background-color: var(--color-background);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+.case-tab:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.case-panel { min-height: 120px; margin-top: 18px; }
+.case-panel .case-facts { margin-top: 20px; }
+.case-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.case-steps li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 14px;
+  line-height: 1.5;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  transition: border-color 0.2s, translate 0.2s var(--ease-out);
+}
+.case-steps li:hover { border-color: color-mix(in srgb, var(--color-text) 35%, transparent); translate: 3px 0; }
+.case-step-num { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.55; font-variant-numeric: tabular-nums; }
+.case-chips { margin-top: 0; }
+/* Try the live site (on the monitor). */
+.case-try { margin-top: 18px; }
+.case-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-background);
+  background-color: var(--color-text);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: translate 0.2s var(--ease-out);
+}
+.case-preview:hover { translate: 0 -2px; }
+.case-preview:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
+/* Previous / next at the end of a case. */
+.case-more {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-line);
+}
+.case-more-link {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.case-more-link.is-next { text-align: right; }
+.case-more-link span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; opacity: 0.65; }
+.case-more-link.is-next span { justify-content: flex-end; }
+.case-more-link strong { font-family: var(--font-display); font-stretch: 115%; font-size: 16px; line-height: 1.25; }
+.case-more-link:hover { border-color: color-mix(in srgb, var(--color-text) 35%, transparent); background-color: color-mix(in srgb, var(--color-text) 4%, var(--color-background)); }
+.case-more-link:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+/* Bar: previous / next arrows and the reading line. */
+.case-dialog.on-screen .case-bar { position: relative; }
+.case-nav { display: flex; flex: none; gap: 2px; }
+.case-step {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.case-step:hover { background-color: var(--color-background); }
+.case-step:focus-visible { outline: 2px solid var(--color-text); outline-offset: 1px; }
+.case-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
+.case-progress i {
+  display: block;
+  height: 100%;
+  background-color: #5cc99a;
+  transform-origin: 0 50%;
+  scale: 0 1;
+  transition: scale 0.12s linear;
+}
+/* On the monitor's wide screen: screenshot on the left (it stays put), the case on the
+   right, type a size down. */
+@media (min-width: 760px) {
+  .case-dialog.on-screen .case-enter:has(> .case-shot) {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .case-dialog.on-screen .case-shot {
+    position: sticky;
+    top: 0;
+    padding: 20px 0 20px 20px;
+    cursor: zoom-in;
+  }
+  .case-dialog.on-screen .case-shot .case-image { aspect-ratio: 16 / 11; border-radius: 10px; }
+  .case-dialog.on-screen .case-body { padding: 22px 56px 26px 26px; }
+  .case-dialog.on-screen .case-title { font-size: clamp(22px, 2.2vw, 30px); }
+  .case-dialog.on-screen .case-body .section-lead { font-size: 16px; line-height: 1.5; }
+  .case-dialog.on-screen .case-tabs { margin-top: 18px; }
+}
+/* The live site inside the monitor. */
+.case-live { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.case-live-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.case-live iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: var(--color-background);
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.case-live.is-loaded iframe { opacity: 1; }
+.case-live-loading {
+  position: absolute;
+  inset: 0 0 32px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.7;
+}
+.case-live.is-loaded .case-live-loading { display: none; }
+.case-live-note {
+  flex: none;
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  border-top: 1px solid var(--color-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-enter > *, .case-enter .case-picks > li, .case-panel > *, .case-panel > ol > li, .case-panel > ul > li,
+  .case-enter.from-right, .case-enter.from-left, .case-zoom { animation: none; }
+  .case-shot .case-image, .case-steps li, .case-preview { transition: none; }
+}
+@media (max-width: 600px) {
+  .case-more { grid-template-columns: 1fr; }
+  .case-more-link.is-next { text-align: left; }
+  .case-more-link.is-next span { justify-content: flex-start; }
+}
 body.case-focus .page { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 .page { transition: opacity 0.4s 0.5s; }
 

@@ -17,6 +17,9 @@ const MOVE_EASE = "sine.inOut";
 const DESKTOP_QUERY = "(min-width: 969px)";
 
 const MOVES = [".first-move", ".second-move", ".third-move", ".fourth-move"];
+// Facing a wall picture, the camera stands this far from it (orthographic: only the
+// clipping planes care).
+const FACE_DISTANCE = 10;
 
 // Room scale at the home pose. The intro (Preloader) tweens to the same value, so the
 // room doesn't jump in size when scrolling unlocks.
@@ -92,6 +95,10 @@ export default class Controls {
         this.focus = { inP: 0, outP: 0, mix: 0 };
         this.frames = this.experience.world.room.frames;
         this.baseCamZ = this.camera.orthographicCamera.position.z;
+        // The camera's own angle and clipping, which framing a picture turns away from.
+        this.baseQuat = this.camera.orthographicCamera.quaternion.clone();
+        this.baseNear = this.camera.orthographicCamera.near;
+        this.baseFar = this.camera.orthographicCamera.far;
         this.box = new THREE.Box3();
         this.corner = new THREE.Vector3();
         GSAP.registerPlugin(ScrollTrigger);
@@ -174,68 +181,112 @@ export default class Controls {
         if (this.screenFocus) this.screenFocus.afterPose();
     }
 
-    // Pan the camera in its own plane so the frame sits in the middle of the screen, and
-    // zoom (orthographic, so it scales about the centre) until it fills most of it.
+    // Turn the camera to face the picture head-on and zoom until it fills most of the
+    // screen, the way a visitor steps up to a painting; the near plane moves up to just in
+    // front of the wall, so nothing in the room stands in the way. `amount` (scrubbed by
+    // the scroll) runs from the scroll's pose to the picture; `mix` slides between the
+    // pink (landscape) and the blue (portrait) frame.
     applyFocus() {
         const cam = this.camera.orthographicCamera;
         cam.position.z = this.baseCamZ;
         const amount = GSAP.utils.clamp(0, 1, this.focus.inP - this.focus.outP);
         this.experience.world.room.focusHold = amount;
+        const reset = () => {
+            cam.zoom = 1;
+            cam.quaternion.copy(this.baseQuat);
+            cam.near = this.baseNear;
+            cam.far = this.baseFar;
+            cam.updateProjectionMatrix();
+        };
         if (!amount || !this.frames || !this.frames.wide || !this.frames.tall) {
-            if (cam.zoom !== 1) {
-                cam.zoom = 1;
-                cam.updateProjectionMatrix();
-            }
+            if (cam.zoom !== 1 || cam.near !== this.baseNear || !cam.quaternion.equals(this.baseQuat)) reset();
             return;
         }
-        cam.zoom = 1;
-        cam.updateProjectionMatrix();
+        reset();
         cam.updateMatrixWorld();
-        const a = this.frameShot(this.frames.wide.mesh);
-        const b = this.frameShot(this.frames.tall.mesh);
+        const a = this.faceShot(this.frames.wide.mesh);
+        const b = this.faceShot(this.frames.tall.mesh);
         const m = this.focus.mix;
-        const pan = a.pan.lerp(b.pan, m);
-        const zoom = a.zoom + (b.zoom - a.zoom) * m;
-        cam.position.addScaledVector(pan, amount);
-        cam.zoom = 1 + (zoom - 1) * amount;
+        const center = a.center.lerp(b.center, m);
+        const quat = a.quat.slerp(b.quat, m);
+        const zoomGoal = Math.exp(Math.log(a.zoom) + (Math.log(b.zoom) - Math.log(a.zoom)) * m);
+        const clipGoal = a.clip + (b.clip - a.clip) * m;
+        // From the scroll's pose: turn about the picture (the point the camera looks at
+        // slides onto it) rather than swinging it out of view.
+        const e = amount;
+        const fwd0 = new THREE.Vector3(0, 0, -1).applyQuaternion(this.baseQuat);
+        const d0 = this.corner.copy(center).sub(cam.position).dot(fwd0);
+        const target = cam.position.clone().addScaledVector(fwd0, d0).lerp(center, e);
+        const q = this.baseQuat.clone().slerp(quat, e);
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+        const dist = d0 + (FACE_DISTANCE - d0) * e;
+        cam.position.copy(target).addScaledVector(fwd, -dist);
+        cam.quaternion.copy(q);
+        cam.zoom = Math.exp(Math.log(zoomGoal) * e);
+        // Near plane: as the scroll had it, then up to just in front of the wall.
+        const k = GSAP.utils.clamp(0, 1, (e - 0.35) / 0.65);
+        const startClip = Math.max(dist - this.baseNear, clipGoal + 1e-3);
+        cam.near = dist - Math.exp(Math.log(startClip) * (1 - k) + Math.log(clipGoal) * k);
+        cam.far = dist + 60;
         cam.updateProjectionMatrix();
     }
 
-    // Where the camera has to go (from the current pose, at zoom 1) to frame this mesh.
-    // Measured with the room's mouse sway at rest, which applyFocus holds still.
-    frameShot(mesh) {
+    // Facing this picture head-on: where it is, how the camera turns to it, the zoom that
+    // fills the screen, and how close the near plane may come (world units). Measured
+    // with the room's mouse sway at rest, which applyFocus holds still.
+    faceShot(mesh) {
         const cam = this.camera.orthographicCamera;
         const sway = this.room.rotation.y;
         this.room.rotation.y = 0;
         this.room.updateMatrixWorld(true);
-        this.box.setFromObject(mesh);
+        const pos = mesh.geometry.attributes.position;
+        const nrm = mesh.geometry.attributes.normal;
+        const pts = [];
+        const center = new THREE.Vector3();
+        const normal = new THREE.Vector3();
+        const t = new THREE.Vector3();
+        const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+        for (let i = 0; i < pos.count; i++) {
+            const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+            pts.push(p);
+            center.add(p);
+            if (nrm) normal.add(t.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize());
+        }
         this.room.rotation.y = sway;
         this.room.updateMatrixWorld(true);
-
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (let i = 0; i < 8; i++) {
-            this.corner.set(
-                i & 1 ? this.box.max.x : this.box.min.x,
-                i & 2 ? this.box.max.y : this.box.min.y,
-                i & 4 ? this.box.max.z : this.box.min.z
-            ).project(cam);
-            minX = Math.min(minX, this.corner.x); maxX = Math.max(maxX, this.corner.x);
-            minY = Math.min(minY, this.corner.y); maxY = Math.max(maxY, this.corner.y);
-        }
-        const cx = (minX + maxX) / 2;
-        const cy = (minY + maxY) / 2;
-        // Fill ~72% of the height, or ~62% of the width (76% on a portrait phone, where
-        // width is the limit; more would run under the nav rail), whichever comes first.
+        center.divideScalar(pts.length);
+        normal.normalize();
+        // The side facing into the room (toward the scroll's camera).
+        if (normal.dot(new THREE.Vector3(0, 0, 1).applyQuaternion(this.baseQuat)) < 0) normal.negate();
+        const up = new THREE.Vector3(0, 1, 0).addScaledVector(normal, -normal.y).normalize();
+        const right = new THREE.Vector3().crossVectors(up, normal).normalize();
+        const span = (axis) => {
+            let lo = Infinity, hi = -Infinity;
+            pts.forEach((p) => { const d = t.copy(p).sub(center).dot(axis); lo = Math.min(lo, d); hi = Math.max(hi, d); });
+            return { lo, hi };
+        };
+        const w = span(right);
+        const h = span(up);
+        const d = span(normal);
+        center.addScaledVector(right, (w.lo + w.hi) / 2).addScaledVector(up, (h.lo + h.hi) / 2);
+        const width = w.hi - w.lo;
+        const height = h.hi - h.lo;
+        // Fill ~70% of the height or ~60% of the width (76% / 62% on a portrait phone,
+        // where the caption takes the bottom), whichever comes first.
         const portrait = this.sizes.width < this.sizes.height;
-        const widthFill = portrait ? 0.76 : 0.62;
-        const heightFill = portrait ? 0.64 : 0.72;
-        const zoom = Math.min((heightFill * 2) / (maxY - minY), (widthFill * 2) / (maxX - minX));
-        // On a phone the caption takes the bottom of the screen: hold the frame a little
-        // above the middle (target in NDC after zooming, so divide by the zoom).
-        const lift = portrait ? 0.14 : 0;
-        const pan = new THREE.Vector3(cx * (cam.right - cam.left) / 2, (cy - lift / zoom) * (cam.top - cam.bottom) / 2, 0)
-            .applyQuaternion(cam.quaternion);
-        return { pan, zoom };
+        const widthFill = portrait ? 0.76 : 0.6;
+        const heightFill = portrait ? 0.62 : 0.7;
+        const viewW = cam.right - cam.left;
+        const viewH = cam.top - cam.bottom;
+        const zoom = Math.min((viewW * widthFill) / width, (viewH * heightFill) / height);
+        // On a phone hold the picture a little above the middle (the caption is below).
+        if (portrait) center.addScaledVector(up, -(0.14 * viewH) / 2 / zoom);
+        const eye = center.clone().addScaledVector(normal, FACE_DISTANCE);
+        const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, center, up));
+        // Clip a little in front of the picture: its frame shows, the lamp and the
+        // shelves standing in the room do not.
+        const clip = (d.hi - d.lo) / 2 + Math.max(width, height) * 0.12;
+        return { center, quat, zoom, clip };
     }
 
     setFocusKind(kind) {

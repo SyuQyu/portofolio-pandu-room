@@ -7,8 +7,8 @@ import Experience from "../Experience.js";
 // panel turns see-through and the camera moves in on the wall frames; every scroll step
 // then hangs the next render in a frame (landscape in the pink one, portrait in the blue
 // one) and the camera turns to that frame. Scrolling out gives the panel, the camera and
-// the frames' looping videos back. Each swap dims the frame, changes the picture and
-// brings it back up.
+// the frames' looping videos back. The camera turns to face the frame head-on
+// (Controls.applyFocus), and each swap cross-fades to the next picture.
 const TEXTURE_WIDTH = 1024; // the frames are a few hundred px on screen
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,7 +33,7 @@ export default class RenderFrames {
             const frame = frames[kind];
             if (!frame) return;
             const material = frame.mesh.material;
-            this.slots[kind] = { material, aspect: frame.aspect, video: material.map, current: material.map, tl: null };
+            this.slots[kind] = { mesh: frame.mesh, material, aspect: frame.aspect, video: material.map, current: material.map, tl: null };
         });
         this.figures = [...document.querySelectorAll(".renders .render")];
         if (!this.figures.length || !Object.keys(this.slots).length) return;
@@ -214,31 +214,62 @@ export default class RenderFrames {
         }
     }
 
+    // Cross-fade to the new picture: a copy of the picture's plane, drawn just over it,
+    // fades in with the new image; then the picture itself takes it and the copy hides.
     swap(slot, texture) {
         if (slot.current === texture) return;
         slot.current = texture;
         const { material } = slot;
-        if (slot.tl) slot.tl.kill();
-        const set = () => {
+        const render = () => this.experience.requestRender();
+        const setMap = (mat, tex) => {
             // Video textures decode sRGB in the shader, stills in hardware; the program
             // has to be rebuilt when switching between them or stills come out ~2x dark.
-            if (!material.map || material.map.isVideoTexture !== texture.isVideoTexture) material.needsUpdate = true;
-            material.map = texture;
-            if (texture.isVideoTexture) {
-                const video = texture.image;
-                const playing = video.paused ? video.play() : null;
-                if (playing && playing.catch) playing.catch(() => {});
-            }
-            this.experience.requestRender();
+            if (!mat.map || mat.map.isVideoTexture !== tex.isVideoTexture) mat.needsUpdate = true;
+            mat.map = tex;
         };
+        const play = () => {
+            if (!texture.isVideoTexture) return;
+            const video = texture.image;
+            const playing = video.paused ? video.play() : null;
+            if (playing && playing.catch) playing.catch(() => {});
+        };
+        if (slot.tl) slot.tl.kill();
         if (reduceMotion) {
-            set();
+            setMap(material, texture);
             material.color.setScalar(1);
+            play();
+            render();
             return;
         }
-        slot.tl = GSAP.timeline()
-            .to(material.color, { r: 0.12, g: 0.12, b: 0.14, duration: 0.18, ease: "power2.in" })
-            .call(set)
-            .to(material.color, { r: 1, g: 1, b: 1, duration: 0.35, ease: "power2.out" });
+        if (!slot.over) {
+            slot.over = new THREE.Mesh(slot.mesh.geometry, new THREE.MeshBasicMaterial({
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -4,
+            }));
+            slot.over.renderOrder = 1;
+            slot.mesh.add(slot.over);
+        }
+        const over = slot.over;
+        setMap(over.material, texture);
+        over.material.opacity = 0;
+        over.visible = true;
+        material.color.setScalar(1);
+        play();
+        slot.tl = GSAP.to(over.material, {
+            opacity: 1,
+            duration: 0.5,
+            ease: "power2.inOut",
+            onUpdate: render,
+            onComplete: () => {
+                setMap(material, texture);
+                over.visible = false;
+                over.material.opacity = 0;
+                render();
+            },
+        });
     }
 }

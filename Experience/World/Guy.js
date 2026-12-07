@@ -5,6 +5,7 @@ import { SLOT_MS, frameSlot } from "../Utils/RenderScheduler.js";
 import { FLOOR_Y, onFloor, YAW_S, YAW_T } from "./FloorPlan.js";
 import WardrobeDoors from "./WardrobeDoors.js";
 import HeadLook from "./HeadLook.js";
+import BedProps from "./BedProps.js";
 
 // The room's owner, as a low-poly figure: short black hair with a side fringe, tan
 // skin, white shirt and black tie, after the owner's LinkedIn portrait. Built and
@@ -152,6 +153,8 @@ export default class Guy {
             forward: (h, out) => out.set(Math.sin(h), 0, Math.cos(h)),
         });
         this.mixer = new THREE.AnimationMixer(model);
+        this.props = new BedProps(this, model);
+        this.experience.world.environment.collectMaterials(model);
         this.actions = {};
         this.weights = {};
         ["idle", "walk", "sit", "lean", "lie", "perch", "wave", "sitwave"].forEach((name) => {
@@ -458,8 +461,10 @@ export default class Guy {
         if (!(s && s.go && s.t < 1)) this.blend(dt);
         this.look.bob = this.nod();
         this.look.before();
+        this.props.before();
         this.mixer.update(dt);
         this.look.after((h, out) => this.aim(h, out), this.heading, dt);
+        this.props.update(dt);
     }
 
     step(dt) {
