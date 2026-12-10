@@ -3,6 +3,10 @@ import renderContent, { swapContent } from './data/render.js'
 import { i18n } from './data/i18n.js'
 import { setupCases } from './data/cases.js'
 import Experience from './Experience/Experience.js'
+import { inject } from '@vercel/analytics'
+
+// Initialize Vercel Web Analytics
+inject()
 
 // The page's own text first (before the intro splits any of it into letters), then the
 // panels, both in the visitor's language.
