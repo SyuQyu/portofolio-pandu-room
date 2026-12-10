@@ -3,10 +3,14 @@ import renderContent, { swapContent } from './data/render.js'
 import { i18n } from './data/i18n.js'
 import { setupCases } from './data/cases.js'
 import Experience from './Experience/Experience.js'
-import { inject } from '@vercel/analytics'
+import { inject as injectAnalytics } from '@vercel/analytics'
+import { injectSpeedInsights } from '@vercel/speed-insights'
 
-// Initialize Vercel Web Analytics
-inject()
+// Vercel Web Analytics (visits, referrers, countries) and Speed Insights (real-visitor
+// Core Web Vitals). Both load their script from /_vercel/... on the deployed site only;
+// in dev they log to the console instead of sending.
+injectAnalytics()
+injectSpeedInsights()
 
 // The page's own text first (before the intro splits any of it into letters), then the
 // panels, both in the visitor's language.

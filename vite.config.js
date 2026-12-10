@@ -1,6 +1,39 @@
-import { defineConfig } from "vite"
+import { defineConfig, runnerImport } from "vite"
+
+const SITE = "https://ndu-porto.vercel.app"
+
+// Search and link previews. The panels (About, Experience, Work, Contact) are built by
+// script in the browser, so a crawler that does not run scripts would find four empty
+// sections. At build time this writes the English panels into index.html (the browser
+// renders them again in the visitor's language), and emits sitemap.xml next to it.
+function seo() {
+    return {
+        name: "seo-prerender",
+        apply: "build",
+        async transformIndexHtml(html) {
+            const { module } = await runnerImport("/data/render.js")
+            return html.replace(
+                /(<div class="section-detail-wrapper" data-render="(\w+)">)(<\/div>)/g,
+                (m, open, name, close) => open + module.panelHtml(name, "en") + close,
+            )
+        },
+        generateBundle() {
+            const today = new Date().toISOString().slice(0, 10)
+            this.emitFile({
+                type: "asset",
+                fileName: "sitemap.xml",
+                source: `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${SITE}/</loc><lastmod>${today}</lastmod></url>
+</urlset>
+`,
+            })
+        },
+    }
+}
 
 export default defineConfig({
+    plugins: [seo()],
     server: {
         // A build rewrites dist/ while the dev server watches it; on Windows the watcher
         // then hits a locked file (EBUSY) and the dev server exits.

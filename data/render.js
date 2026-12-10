@@ -174,6 +174,14 @@ function contactSection(d, T) {
 
 const renderers = { about, experience, projects: projectsSection, contact: contactSection };
 
+// One panel as an HTML string, no DOM needed: the build uses it to write the English
+// panels into index.html, so crawlers and link previews that do not run scripts still
+// read the whole page (the browser renders them again in the visitor's language).
+export function panelHtml(name, lang = "en") {
+    const fn = renderers[name];
+    return fn ? fn(content(lang), i18n.table(lang)) : "";
+}
+
 export default function renderContent(lang = i18n.lang) {
     const d = content(lang);
     const T = i18n.table(lang);

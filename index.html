@@ -5,14 +5,18 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pandu Utomo · Portfolio</title>
-  <meta name="description" content="Pandu Utomo: full-stack developer and 3D artist. Web products, Roblox worlds and Blender renders." />
+  <title>Pandu Utomo · Full-stack Developer & 3D Artist</title>
+  <meta name="description" content="Pandu Utomo, full-stack developer (React, Next.js, Node.js) and 3D artist from Indonesia. Web apps, Roblox worlds and Blender renders in a 3D room." />
   <meta name="author" content="Pandu Utomo" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#FAF4E5" />
   <link rel="canonical" href="https://ndu-porto.vercel.app/" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <!-- Link previews (LinkedIn, WhatsApp, Slack, X...). The image is a render of the
        site's own hero (1200x630, public/og-image.jpg). -->
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="profile" />
+  <meta property="profile:first_name" content="Pandu" />
+  <meta property="profile:last_name" content="Utomo" />
   <meta property="og:site_name" content="Pandu Utomo" />
   <meta property="og:url" content="https://ndu-porto.vercel.app/" />
   <meta property="og:title" content="Pandu Utomo · Full-stack Developer & 3D Artist" />
@@ -24,24 +28,53 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Pandu Utomo's portfolio: a low-poly 3D bedroom with a desk, a bed, a wardrobe and a cat" />
   <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="id_ID" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Pandu Utomo · Full-stack Developer & 3D Artist" />
   <meta name="twitter:description" content="Web apps, Roblox worlds and Blender renders, shown in an interactive 3D room." />
   <meta name="twitter:image" content="https://ndu-porto.vercel.app/og-image.jpg" />
   <meta name="twitter:image:alt" content="Pandu Utomo's portfolio: a low-poly 3D bedroom with a desk, a bed, a wardrobe and a cat" />
+  <!-- Structured data: the page is a profile page about one person (what Google uses
+       for a name search), on a site of the same name. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "Pandu Utomo",
-    "url": "https://ndu-porto.vercel.app/",
-    "image": "https://ndu-porto.vercel.app/og-image.jpg",
-    "jobTitle": "Full-stack Developer",
-    "description": "Full-stack developer and 3D artist: web apps, Roblox worlds and Blender renders.",
-    "sameAs": [
-      "https://www.linkedin.com/in/pandu-utomo/",
-      "https://github.com/SyuQyu",
-      "https://www.artstation.com/panxzzlyn"
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ndu-porto.vercel.app/#website",
+        "url": "https://ndu-porto.vercel.app/",
+        "name": "Pandu Utomo",
+        "inLanguage": ["en", "id"]
+      },
+      {
+        "@type": "ProfilePage",
+        "@id": "https://ndu-porto.vercel.app/#page",
+        "url": "https://ndu-porto.vercel.app/",
+        "name": "Pandu Utomo · Full-stack Developer & 3D Artist",
+        "isPartOf": { "@id": "https://ndu-porto.vercel.app/#website" },
+        "primaryImageOfPage": "https://ndu-porto.vercel.app/og-image.jpg",
+        "mainEntity": { "@id": "https://ndu-porto.vercel.app/#person" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://ndu-porto.vercel.app/#person",
+        "name": "Pandu Utomo",
+        "url": "https://ndu-porto.vercel.app/",
+        "image": "https://ndu-porto.vercel.app/og-image.jpg",
+        "jobTitle": "Full-stack Developer",
+        "description": "Full-stack developer and 3D artist: web apps, Roblox worlds and Blender renders.",
+        "nationality": { "@type": "Country", "name": "Indonesia" },
+        "alumniOf": { "@type": "CollegeOrUniversity", "name": "UPN Veteran Jakarta" },
+        "knowsAbout": ["Full-stack web development", "React", "Next.js", "Node.js", "TypeScript", "PostgreSQL", "Blender", "3D rendering", "Roblox Studio"],
+        "sameAs": [
+          "https://www.linkedin.com/in/pandu-utomo/",
+          "https://github.com/SyuQyu",
+          "https://www.artstation.com/panxzzlyn",
+          "https://www.instagram.com/panduut_/",
+          "https://www.tiktok.com/@syuqyu"
+        ]
+      }
     ]
   }
   </script>
