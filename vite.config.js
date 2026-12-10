@@ -17,8 +17,11 @@ function seo() {
                 (m, open, name, close) => open + module.panelHtml(name, "en") + close,
             )
         },
-        generateBundle() {
+        async generateBundle() {
             const today = new Date().toISOString().slice(0, 10)
+            // The same portfolio as Markdown, for AI assistants (data/llms.js).
+            const { module: llms } = await runnerImport("/data/llms.js")
+            this.emitFile({ type: "asset", fileName: "llms.txt", source: llms.llmsTxt() })
             this.emitFile({
                 type: "asset",
                 fileName: "sitemap.xml",
